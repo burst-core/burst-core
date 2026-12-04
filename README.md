@@ -16,6 +16,21 @@ Or download a binary from the [releases page](https://github.com/scttfrdmn/burst
 burst-core setup
 ```
 
+## Commands
+
+| Command | Purpose |
+|---------|---------|
+| `burst-core setup` | Provision S3, IAM, ECS and config (idempotent) |
+| `burst-core teardown --force` | Remove everything `setup` created |
+| `burst-core status` | Check the provisioned resources |
+| `burst-core session list` / `status <id>` / `cleanup` | List, inspect and delete sessions |
+| `burst-core image build` / `list` / `prune` | Build and push worker images; manage them in ECR |
+| `burst-core quota check` | Show Fargate vCPU quotas |
+| `burst-core cost report [--days N]` | Daily AWS cost for burst-core resources |
+| `burst-core version` | Print the version |
+
+Global flags: `--region`, `--profile`, `--bucket`, `--json`. Run `burst-core <command> --help` for details.
+
 ## Language Libraries
 
 | Language | Library | Install |
@@ -32,7 +47,20 @@ burst-core setup
 ## Documentation
 
 See [burst-core.dev](https://burst-core.dev) for full documentation.
+[ARCHITECTURE.md](ARCHITECTURE.md) is the wire contract shared by all burst libraries.
+
+## Development
+
+Requires Go 1.24+ and [golangci-lint](https://golangci-lint.run) v2.
+
+```bash
+make build              # build ./burst-core
+make test               # unit tests
+make test-integration   # integration tests (AWS or the substrate emulator)
+make lint               # golangci-lint run
+make build-all          # snapshot cross-build with goreleaser
+```
 
 ## License
 
-Apache 2.0
+Apache 2.0. See [LICENSE](LICENSE).
