@@ -45,6 +45,9 @@ jobs:
 
       - name: Install substrate
         run: go install github.com/scttfrdmn/substrate/cmd/substrate@latest
+        env:
+          # setup-go sets GOTOOLCHAIN=local; substrate needs a newer Go than go.mod.
+          GOTOOLCHAIN: auto
 
       - name: Start substrate
         run: substrate server --address :4566 &
