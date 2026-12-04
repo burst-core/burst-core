@@ -14,7 +14,7 @@ import (
 )
 
 // ErrCEPermissionDenied is returned when ce:GetCostAndUsage permission is missing.
-var ErrCEPermissionDenied = errors.New("Cost Explorer access denied: add ce:GetCostAndUsage to your IAM policy")
+var ErrCEPermissionDenied = errors.New("access denied to Cost Explorer: add ce:GetCostAndUsage to your IAM policy")
 
 // ceAPI is a narrow interface over the costexplorer.Client methods used here.
 type ceAPI interface {

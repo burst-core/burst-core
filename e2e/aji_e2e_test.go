@@ -73,7 +73,7 @@ func getWorkerBinary(t *testing.T) string {
 		}
 		outPath := filepath.Join(dir, "e2e-worker.test")
 
-		cmd := exec.Command("go", "test", "-c", "-o", outPath, "./e2e/")
+		cmd := exec.CommandContext(t.Context(), "go", "test", "-c", "-o", outPath, "./e2e/")
 		cmd.Dir = moduleRoot
 		cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0")
 		if out, err := cmd.CombinedOutput(); err != nil {
@@ -113,7 +113,7 @@ func TestAjiSetupArm64(t *testing.T) {
 	moduleRoot := filepath.Join(filepath.Dir(thisFile), "..")
 	outPath := filepath.Join(t.TempDir(), "e2e-worker-arm64.test")
 
-	cmd := exec.Command("go", "test", "-c", "-o", outPath, "./e2e/")
+	cmd := exec.CommandContext(t.Context(), "go", "test", "-c", "-o", outPath, "./e2e/")
 	cmd.Dir = moduleRoot
 	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=arm64", "CGO_ENABLED=0")
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -128,28 +128,6 @@ func TestAjiSetupArm64(t *testing.T) {
 		t.Fatalf("aji.Setup (arm64) failed: %v", err)
 	}
 	t.Log("arm64 Setup complete")
-}
-
-// mapWithWorkerBinary wraps aji.Map using the pre-built worker binary's env hash.
-// This ensures Map looks for the same image that Setup pushed.
-func mapWithWorkerBinary[T, U any](
-	t *testing.T,
-	ctx context.Context,
-	items []T,
-	fn func(T) (U, error),
-	opts ...aji.Option,
-) ([]U, error) {
-	t.Helper()
-	// aji.Map uses currentBinaryPath() for the hash, but we need the worker binary hash.
-	// Pass the binary path explicitly via WithBinaryPath equivalent for Map.
-	// Since aji.Map doesn't have WithBinaryPath, we set the env hash via a workaround:
-	// override BURST_BINARY_PATH if the library supports it, otherwise use the
-	// standard Map which uses os.Executable().
-	//
-	// For now, use standard Map — in tests the binary is the go test runner, and
-	// we've set up Setup to match via WithBinaryPath.
-	// TODO: aji.Map should accept WithBinaryPath to override the hash.
-	return aji.Map(ctx, items, fn, opts...)
 }
 
 // TestAjiMapSmall verifies the full round-trip with a small item list.

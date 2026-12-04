@@ -12,9 +12,9 @@ import (
 )
 
 // containerCLI returns "docker" if reachable, falling back to "podman".
-func containerCLI() string {
+func containerCLI(ctx context.Context) string {
 	if _, err := exec.LookPath("docker"); err == nil {
-		if exec.Command("docker", "info", "--format", "{{.ID}}").Run() == nil {
+		if exec.CommandContext(ctx, "docker", "info", "--format", "{{.ID}}").Run() == nil {
 			return "docker"
 		}
 	}
@@ -107,7 +107,7 @@ func BuildAndPush(ctx context.Context, ecrc ECRClient, opts BuildOptions, w io.W
 		buildArgs = append(buildArgs, "--build-arg", k+"="+v)
 	}
 	buildArgs = append(buildArgs, buildDir)
-	if err := runCommand(ctx, containerCLI(), buildArgs, nil, w, "[docker] "); err != nil {
+	if err := runCommand(ctx, containerCLI(ctx), buildArgs, nil, w, "[docker] "); err != nil {
 		return "", fmt.Errorf("docker build: %w", err)
 	}
 
@@ -117,12 +117,12 @@ func BuildAndPush(ctx context.Context, ecrc ECRClient, opts BuildOptions, w io.W
 		return "", fmt.Errorf("getting ECR auth token: %w", err)
 	}
 	loginArgs := []string{"login", "--username", "AWS", "--password-stdin", opts.ECRBaseURI}
-	if err := runCommand(ctx, containerCLI(), loginArgs, strings.NewReader(password), w, "[ecr] "); err != nil {
+	if err := runCommand(ctx, containerCLI(ctx), loginArgs, strings.NewReader(password), w, "[ecr] "); err != nil {
 		return "", fmt.Errorf("docker login: %w", err)
 	}
 
 	// Push image.
-	if err := runCommand(ctx, containerCLI(), []string{"push", uri}, nil, w, "[ecr] "); err != nil {
+	if err := runCommand(ctx, containerCLI(ctx), []string{"push", uri}, nil, w, "[ecr] "); err != nil {
 		return "", fmt.Errorf("docker push: %w", err)
 	}
 

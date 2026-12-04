@@ -67,19 +67,21 @@ func runQuotaCheck(cmd *cobra.Command, args []string) {
 		region,
 	)
 
-	if errOD == nil {
+	switch errOD {
+	case nil:
 		fmt.Printf("  %-28s %.1f vCPUs\n", "Fargate on-demand vCPUs:", onDemand)
-	} else if errOD == internalaws.ErrQuotaNotFound {
+	case internalaws.ErrQuotaNotFound:
 		fmt.Printf("  %-28s (quota not available in this region)\n", "Fargate on-demand vCPUs:")
-	} else {
+	default:
 		fmt.Printf("  %-28s error: %v\n", "Fargate on-demand vCPUs:", errOD)
 	}
 
-	if errSpot == nil {
+	switch errSpot {
+	case nil:
 		fmt.Printf("  %-28s %.1f vCPUs\n", "Fargate Spot vCPUs:", spot)
-	} else if errSpot == internalaws.ErrQuotaNotFound {
+	case internalaws.ErrQuotaNotFound:
 		fmt.Printf("  %-28s (quota not available in this region)\n", "Fargate Spot vCPUs:")
-	} else {
+	default:
 		fmt.Printf("  %-28s error: %v\n", "Fargate Spot vCPUs:", errSpot)
 	}
 

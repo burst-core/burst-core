@@ -151,10 +151,10 @@ func buildAndPushWorkerImage(ctx context.Context, ecrc *internalaws.ECRClient, b
 // containerCLI returns the container CLI to use: "docker" if it's in PATH and
 // reachable, otherwise "podman" if available. Falls back to "docker" so errors
 // surface with a clear message at build time.
-func containerCLI() string {
+func containerCLI(ctx context.Context) string {
 	// Try docker first (also works when Podman exposes /var/run/docker.sock)
 	if _, err := exec.LookPath("docker"); err == nil {
-		if exec.Command("docker", "info", "--format", "{{.ID}}").Run() == nil {
+		if exec.CommandContext(ctx, "docker", "info", "--format", "{{.ID}}").Run() == nil {
 			return "docker"
 		}
 	}
@@ -166,7 +166,7 @@ func containerCLI() string {
 
 // runDockerCmd runs a docker/podman subcommand, streaming output to w with the given prefix.
 func runDockerCmd(ctx context.Context, args []string, stdin io.Reader, w io.Writer, prefix string) error {
-	cli := containerCLI()
+	cli := containerCLI(ctx)
 	cmd := exec.CommandContext(ctx, cli, args...)
 	if stdin != nil {
 		cmd.Stdin = stdin
