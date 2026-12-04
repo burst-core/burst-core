@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "burst-core: AWS cloud bursting CLI and shared backend for the burst family"
+type: software
+version: 0.4.1
+date-released: 2026-06-07
+license: Apache-2.0
+repository-code: "https://github.com/scttfrdmn/burst-core"
+url: "https://burst-core.dev"
+authors:
+  - family-names: Friedman
+    given-names: Scott
+abstract: >-
+  A Go command-line tool and shared AWS backend that provisions and manages
+  the infrastructure (S3, IAM, ECR, ECS on Fargate) used by the burst family
+  of cloud-bursting libraries for Python, TypeScript, Julia, R, Rust, Java and
+  .NET, plus aji, a Go library that runs registered functions over many items
+  on ECS workers built from the caller's own binary.
+keywords:
+  - cloud bursting
+  - AWS
+  - ECS
+  - Fargate
+  - distributed computing
+  - Go
