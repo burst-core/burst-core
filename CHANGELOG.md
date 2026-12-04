@@ -7,7 +7,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `LICENSE` (Apache License 2.0), `CITATION.cff` and `CLAUDE.md`
+- README: command list and development section
+
+### Changed
+- README: kopi install coordinate is now `dev.burstcore:kopi`
+- `aji.Setup()` and `burst-core image build`: the `docker info` reachability probe now runs with the caller's context, so it is cancelled with it
+- `internal/aws.ErrCEPermissionDenied` message now starts lowercase (`access denied to Cost Explorer: ...`), per Go error-string convention
+- golangci-lint config migrated to the v2 format; the Lint workflow uses golangci-lint-action v9 with golangci-lint pinned to v2.15.0
+- goreleaser config: deprecated `archives.builds` and `format_overrides.format` replaced by `ids` and `formats`; the `go mod tidy` before-hook is now `go mod tidy -diff`, which fails the release instead of rewriting go.mod/go.sum
+- Workflows use the Node 24 majors of `actions/checkout`, `actions/setup-go` and `goreleaser/goreleaser-action`; goreleaser is pinned to `~> v2`
+
+### Fixed
+- aji's `version` constant, written to session manifests as the library version, is now 0.4.1 to match the latest tag; it had stayed at 0.1.0
+- All golangci-lint v2 findings (gofmt, noctx, staticcheck QF1003/ST1005, unused)
+
+### Removed
+- `SPEC.md` (pre-implementation spec, out of date), `REFACTOR.md` (a plan for staRburst) and a stray `mnt/` spec dump
+- Unused e2e helper `mapWithWorkerBinary`
+
+## [0.4.1] - 2026-06-07
+
+First tag to include the aji library: 0.4.0 was never tagged, so its changes
+(below) first shipped here.
+
+### Added
+- `burst-core image build`: build a worker image and push it to ECR from `--dockerfile` (its parent directory is the build context) or `--build-dir`, with `--lang`, `--env-hash` and repeatable `--build-arg`
+- `internal/docker`: `BuildOptions.BuildContext` and `BuildOptions.DockerfilePath` for directory-based builds
+- Podman fallback: image builds use `podman` when `docker` is not reachable
+- `aji.MapTolerant`, `aji.PoolMapTolerant`, `aji.Result[U]`: per-item results and errors instead of `BurstPartialError`
+- `aji.WithArch`, `aji.WithSetupArch`: Graviton (arm64) workers; worker image tags are `<env-hash>-<arch>` so amd64 and arm64 images coexist
+- `aji.WithWorkerBinaryPath`: override the binary used for the env hash (e.g. a pre-built linux test binary)
+- `aji.Setup()` uses a pre-built linux binary passed with `WithBinaryPath` as-is instead of cross-compiling
+- ECS task definitions send worker logs to CloudWatch Logs (`/burst/workers`, stream prefix `burst`)
+- `e2e/`: aji end-to-end tests against real AWS (`BURST_E2E=1`)
+- README: links to the language libraries
+
+### Changed
+- aji worker image is based on `gcr.io/distroless/static:nonroot` instead of `scratch`, for CA certificates (TLS to AWS APIs)
+- S3 client uses path-style addressing, avoiding redirects when the client and bucket regions differ
+- Integration tests run against the `substrate` AWS emulator instead of live AWS credentials
+
+### Fixed
+- Ineffectual assignment in `burst-core status`; gofmt and goimports formatting across the tree
+
 ## [0.4.0] - 2026-03-26
+
+Never tagged; these changes first shipped in [0.4.1].
 
 ### Added
 - `aji` Go cloud bursting library (`github.com/scttfrdmn/burst-core/aji`)
@@ -19,7 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `aji.Pool`, `aji.PoolMap[T,U]`: reusable cluster (package-level generic due to Go limitations)
 - `aji.Session()`, `aji.Submit[T,U]`, `aji.Collect[U]`, `aji.Attach()`: detached session model
 - `aji/executor.go`: wave-based ECS task launch, S3 polling loop, concurrent result download
-- `aji/serialize.go`: JSON task/result payloads; gob serialization option for numerical workloads
+- `aji/serialize.go`: JSON task/result payloads
 - `aji/compile.go`: SHA256 env hash from binary mtime+size, cross-compilation, scratch Dockerfile
 - `aji/worker.go`: reflection-based function dispatch inside ECS container
 - `internal/aws/ecs.go`: `RunTaskOptions.ContainerEnvOverrides` for per-task environment variable injection
@@ -65,3 +112,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `internal/aws`: `VPCClient` — default VPC subnet and security group lookup
 - `internal/aws`: `QuotaClient` — Fargate on-demand and Spot vCPU quota lookup
 - `internal/cost`: `EstimateCost`, `EstimateCostPerHour`, and all canonical display format functions matching ARCHITECTURE.md exactly
+
+[Unreleased]: https://github.com/scttfrdmn/burst-core/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/scttfrdmn/burst-core/compare/v0.3.0...v0.4.1
+[0.4.0]: https://github.com/scttfrdmn/burst-core/compare/v0.3.0...4b4ccd675859c7f78d09c6197a6cc92e5f742719
+[0.3.0]: https://github.com/scttfrdmn/burst-core/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/scttfrdmn/burst-core/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/scttfrdmn/burst-core/releases/tag/v0.1.0
