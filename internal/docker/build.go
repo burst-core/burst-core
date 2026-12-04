@@ -34,14 +34,14 @@ type ECRClient interface {
 
 // BuildOptions configures a Docker build+push operation.
 type BuildOptions struct {
-	Dockerfile   string            // Dockerfile content as a string (mutually exclusive with BuildContext)
-	BuildContext string            // path to a directory containing Dockerfile and build files
-	DockerfilePath string          // explicit Dockerfile path within BuildContext (optional; for non-standard names)
-	Lang         string            // "python", "go", "julia", "typescript", "r"
-	EnvHash      string            // SHA256 hex string — used as the ECR image tag
-	ECRBaseURI   string            // e.g. "123456789012.dkr.ecr.us-east-1.amazonaws.com"
-	Region       string
-	BuildArgs    map[string]string // optional --build-arg values
+	Dockerfile     string // Dockerfile content as a string (mutually exclusive with BuildContext)
+	BuildContext   string // path to a directory containing Dockerfile and build files
+	DockerfilePath string // explicit Dockerfile path within BuildContext (optional; for non-standard names)
+	Lang           string // "python", "go", "julia", "typescript", "r"
+	EnvHash        string // SHA256 hex string — used as the ECR image tag
+	ECRBaseURI     string // e.g. "123456789012.dkr.ecr.us-east-1.amazonaws.com"
+	Region         string
+	BuildArgs      map[string]string // optional --build-arg values
 }
 
 // ImageURI returns the full ECR image URI for these options.

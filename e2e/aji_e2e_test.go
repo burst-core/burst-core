@@ -32,8 +32,8 @@ func requireE2E(t *testing.T) {
 	}
 }
 
-func double(x int) (int, error)    { return x * 2, nil }
-func square(x int) (int, error)    { return x * x, nil }
+func double(x int) (int, error) { return x * 2, nil }
+func square(x int) (int, error) { return x * x, nil }
 func failOnOdd(x int) (int, error) {
 	if x%2 != 0 {
 		return 0, fmt.Errorf("odd numbers not allowed: %d", x)
