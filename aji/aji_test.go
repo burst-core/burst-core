@@ -1,11 +1,14 @@
 package aji
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -419,5 +422,60 @@ func TestExtractAccountID(t *testing.T) {
 	uri := "123456789012.dkr.ecr.us-east-1.amazonaws.com"
 	if got := extractAccountID(uri); got != "123456789012" {
 		t.Fatalf("expected %q, got %q", "123456789012", got)
+	}
+}
+
+// --- containerCLI tests ---
+
+// fakeExe writes an executable shell script named name into dir that exits
+// with the given code.
+func fakeExe(t *testing.T, dir, name string, code int) string {
+	t.Helper()
+	p := filepath.Join(dir, name)
+	script := fmt.Sprintf("#!/bin/sh\nexit %d\n", code)
+	if err := os.WriteFile(p, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestContainerCLI(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses shell-script fakes")
+	}
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	tests := []struct {
+		name       string
+		ctx        context.Context
+		dockerExit int // -1: no docker on PATH
+		podman     bool
+		want       string // "podman" means the podman path
+	}{
+		{"docker reachable", context.Background(), 0, true, "docker"},
+		{"docker unreachable, podman present", context.Background(), 1, true, "podman"},
+		{"docker unreachable, no podman", context.Background(), 1, false, "docker"},
+		{"neither installed", context.Background(), -1, false, "docker"},
+		{"canceled context skips docker probe", canceled, 0, true, "podman"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if tt.dockerExit >= 0 {
+				fakeExe(t, dir, "docker", tt.dockerExit)
+			}
+			want := tt.want
+			if tt.podman {
+				p := fakeExe(t, dir, "podman", 0)
+				if want == "podman" {
+					want = p
+				}
+			}
+			t.Setenv("PATH", dir)
+			if got := containerCLI(tt.ctx); got != want {
+				t.Errorf("containerCLI() = %q, want %q", got, want)
+			}
+		})
 	}
 }
