@@ -4,7 +4,9 @@ project_name: burst-core
 
 before:
   hooks:
-    - go mod tidy
+    # Fail instead of silently rewriting go.mod/go.sum: the release must build
+    # exactly the tagged source.
+    - go mod tidy -diff
 
 builds:
   - id: burst-core
@@ -27,11 +29,11 @@ builds:
 
 archives:
   - id: burst-core
-    builds: [burst-core]
+    ids: [burst-core]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     format_overrides:
       - goos: windows
-        format: zip
+        formats: [zip]
 
 checksum:
   name_template: "checksums.txt"
