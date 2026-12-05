@@ -72,3 +72,21 @@ func TestGetQuota_notFound(t *testing.T) {
 		t.Errorf("expected ErrQuotaNotFound, got %v", err)
 	}
 }
+
+// Both not-found paths wrap ErrQuotaNotFound with the quota codes, so callers
+// must match it with errors.Is, not == (#62).
+func TestGetQuota_nilValueIsWrappedNotFound(t *testing.T) {
+	c := &QuotaClient{client: &mockQuota{
+		getServiceQuotaFn: func(_ context.Context, _ *servicequotas.GetServiceQuotaInput, _ ...func(*servicequotas.Options)) (*servicequotas.GetServiceQuotaOutput, error) {
+			return &servicequotas.GetServiceQuotaOutput{Quota: &types.ServiceQuota{}}, nil
+		},
+	}}
+
+	_, err := c.GetFargateSpotVCPUQuota(context.Background())
+	if !errors.Is(err, ErrQuotaNotFound) {
+		t.Fatalf("expected ErrQuotaNotFound, got %v", err)
+	}
+	if err == ErrQuotaNotFound {
+		t.Error("expected ErrQuotaNotFound wrapped with the quota codes, got the bare sentinel")
+	}
+}

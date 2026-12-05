@@ -107,12 +107,12 @@ func runSetup(cmd *cobra.Command, args []string) {
 	// Step 5: Fargate quota
 	quotaClient := internalaws.NewQuotaClient(cfg)
 	quota, err := quotaClient.GetFargateOnDemandVCPUQuota(ctx)
-	if err != nil && err != internalaws.ErrQuotaNotFound {
+	switch classifyQuotaErr(err) {
+	case quotaFailed:
 		exitWithCode(4, fmt.Sprintf("%s  %s: %v", cross(), label("Fargate quota"), err))
-	}
-	if err == internalaws.ErrQuotaNotFound {
+	case quotaUnknown:
 		fmt.Printf("  %s  %s: unknown (quota API unavailable)\n", check(), label("Fargate quota"))
-	} else {
+	default:
 		fmt.Printf("  %s  %s: %.0f vCPUs on-demand\n", check(), label("Fargate quota"), quota)
 	}
 
