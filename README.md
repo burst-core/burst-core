@@ -20,7 +20,7 @@ burst-core setup
 
 | Command | Purpose |
 |---------|---------|
-| `burst-core setup` | Provision S3, IAM, ECS and config (idempotent) |
+| `burst-core setup` | Provision S3, IAM, ECS, the worker log group and config (idempotent) |
 | `burst-core teardown --force` | Remove everything `setup` created |
 | `burst-core status` | Check the provisioned resources |
 | `burst-core session list` / `status <id>` / `cleanup` | List, inspect and delete sessions |

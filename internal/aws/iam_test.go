@@ -2,6 +2,7 @@ package aws
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -287,5 +288,144 @@ func TestCreateExecutionRole_newAttachesAndPuts(t *testing.T) {
 	}
 	if _, ok := policies["burst-execution-role/burst-ecr-pull"]; !ok {
 		t.Errorf("burst-ecr-pull not put on the new role; got %v", policies)
+	}
+}
+
+// policyStatement is one statement of an IAM policy document.
+type policyStatement struct {
+	Effect   string
+	Action   any
+	Resource any
+}
+
+func parsePolicy(t *testing.T, doc string) []policyStatement {
+	t.Helper()
+	var p struct {
+		Version   string
+		Statement []policyStatement
+	}
+	if err := json.Unmarshal([]byte(doc), &p); err != nil {
+		t.Fatalf("policy is not valid JSON: %v\n%s", err, doc)
+	}
+	if p.Version != "2012-10-17" {
+		t.Errorf("policy Version = %q, want 2012-10-17", p.Version)
+	}
+	return p.Statement
+}
+
+// The awslogs driver's awslogs-create-group needs logs:CreateLogGroup, which
+// AmazonECSTaskExecutionRolePolicy lacks (#43). burst-logs grants exactly that,
+// on the worker log group in this account, in any region; it is put on new
+// and existing roles alike.
+func TestCreateExecutionRole_putsLogsPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		getRole func(context.Context, *iam.GetRoleInput, ...func(*iam.Options)) (*iam.GetRoleOutput, error)
+	}{
+		{"existing role", existingRole("arn:aws:iam::123456789012:role/burst-execution-role")},
+		{"new role", func(_ context.Context, _ *iam.GetRoleInput, _ ...func(*iam.Options)) (*iam.GetRoleOutput, error) {
+			return nil, &types.NoSuchEntityException{}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			policies := map[string]string{}
+			c := &IAMClient{client: &mockIAM{
+				getRoleFn: tc.getRole,
+				createRoleFn: func(_ context.Context, _ *iam.CreateRoleInput, _ ...func(*iam.Options)) (*iam.CreateRoleOutput, error) {
+					return &iam.CreateRoleOutput{Role: &types.Role{Arn: aws.String("arn:aws:iam::123456789012:role/burst-execution-role")}}, nil
+				},
+				putRolePolicyFn: recordPolicies(policies),
+			}, accountID: "123456789012", region: "eu-west-1"}
+
+			if _, err := c.CreateExecutionRole(context.Background()); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			doc, ok := policies["burst-execution-role/burst-logs"]
+			if !ok {
+				t.Fatalf("burst-logs not put on the execution role; got %v", policies)
+			}
+			stmts := parsePolicy(t, doc)
+			if len(stmts) != 1 {
+				t.Fatalf("burst-logs has %d statements, want 1: %s", len(stmts), doc)
+			}
+			s := stmts[0]
+			if s.Effect != "Allow" {
+				t.Errorf("Effect = %q, want Allow", s.Effect)
+			}
+			if s.Action != "logs:CreateLogGroup" {
+				t.Errorf("Action = %v, want logs:CreateLogGroup only", s.Action)
+			}
+			if want := "arn:aws:logs:*:123456789012:log-group:/burst/workers*"; s.Resource != want {
+				t.Errorf("Resource = %v, want %s", s.Resource, want)
+			}
+			if _, ok := policies["burst-execution-role/burst-ecr-pull"]; !ok {
+				t.Errorf("burst-ecr-pull no longer put; got %v", policies)
+			}
+		})
+	}
+}
+
+func TestCreateExecutionRole_putLogsPolicyFails(t *testing.T) {
+	c := &IAMClient{client: &mockIAM{
+		getRoleFn: existingRole("arn:aws:iam::123:role/burst-execution-role"),
+		putRolePolicyFn: func(_ context.Context, in *iam.PutRolePolicyInput, _ ...func(*iam.Options)) (*iam.PutRolePolicyOutput, error) {
+			if aws.ToString(in.PolicyName) == "burst-logs" {
+				return nil, errors.New("AccessDenied")
+			}
+			return &iam.PutRolePolicyOutput{}, nil
+		},
+	}, accountID: "123", region: "us-east-1"}
+
+	_, err := c.CreateExecutionRole(context.Background())
+	var setupErr *protocol.BurstSetupError
+	if !errors.As(err, &setupErr) {
+		t.Fatalf("expected BurstSetupError, got %T: %v", err, err)
+	}
+	if !strings.Contains(setupErr.Step, "CloudWatch Logs") {
+		t.Errorf("Step = %q, want it to name the CloudWatch Logs policy", setupErr.Step)
+	}
+}
+
+// Teardown deletes the execution role with DeleteRole, which must remove every
+// inline policy setup puts (including burst-logs) and detach the managed
+// policy before deleting the role: IAM refuses to delete a role that still
+// has policies.
+func TestDeleteRole_removesPoliciesFirst(t *testing.T) {
+	var calls []string
+	c := &IAMClient{client: &mockIAM{
+		getRoleFn: existingRole("arn:aws:iam::123:role/burst-execution-role"),
+		listAttachedRolePoliciesFn: func(_ context.Context, _ *iam.ListAttachedRolePoliciesInput, _ ...func(*iam.Options)) (*iam.ListAttachedRolePoliciesOutput, error) {
+			return &iam.ListAttachedRolePoliciesOutput{AttachedPolicies: []types.AttachedPolicy{
+				{PolicyArn: aws.String("arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy")},
+			}}, nil
+		},
+		listRolePoliciesFn: func(_ context.Context, _ *iam.ListRolePoliciesInput, _ ...func(*iam.Options)) (*iam.ListRolePoliciesOutput, error) {
+			return &iam.ListRolePoliciesOutput{PolicyNames: []string{"burst-ecr-pull", "burst-logs"}}, nil
+		},
+		detachRolePolicyFn: func(_ context.Context, in *iam.DetachRolePolicyInput, _ ...func(*iam.Options)) (*iam.DetachRolePolicyOutput, error) {
+			calls = append(calls, "detach "+aws.ToString(in.PolicyArn))
+			return &iam.DetachRolePolicyOutput{}, nil
+		},
+		deleteRolePolicyFn: func(_ context.Context, in *iam.DeleteRolePolicyInput, _ ...func(*iam.Options)) (*iam.DeleteRolePolicyOutput, error) {
+			calls = append(calls, "delete-policy "+aws.ToString(in.PolicyName))
+			return &iam.DeleteRolePolicyOutput{}, nil
+		},
+		deleteRoleFn: func(_ context.Context, in *iam.DeleteRoleInput, _ ...func(*iam.Options)) (*iam.DeleteRoleOutput, error) {
+			calls = append(calls, "delete-role "+aws.ToString(in.RoleName))
+			return &iam.DeleteRoleOutput{}, nil
+		},
+	}, accountID: "123", region: "us-east-1"}
+
+	if err := c.DeleteRole(context.Background(), "burst-execution-role"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	want := []string{
+		"detach arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy",
+		"delete-policy burst-ecr-pull",
+		"delete-policy burst-logs",
+		"delete-role burst-execution-role",
+	}
+	if got := strings.Join(calls, "\n"); got != strings.Join(want, "\n") {
+		t.Errorf("calls:\n%s\nwant:\n%s", got, strings.Join(want, "\n"))
 	}
 }
