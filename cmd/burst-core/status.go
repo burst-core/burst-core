@@ -30,6 +30,8 @@ type statusResult struct {
 	ECSCluster       string         `json:"ecs_cluster"`
 	ExecutionRole    string         `json:"execution_role"`
 	TaskRole         string         `json:"task_role"`
+	LogGroup         string         `json:"worker_log_group"`
+	LogRetentionDays int32          `json:"worker_log_retention_days"` // 0: no retention (never expires), or no group
 	FargateQuotaVCPU float64        `json:"fargate_quota_vcpu"`
 	ECRRepositories  map[string]int `json:"ecr_repositories"`
 	ActiveSessions   int            `json:"active_sessions"`
@@ -129,6 +131,23 @@ func runStatus(cmd *cobra.Command, args []string) {
 			}
 			printRow(label, roleName, check())
 		}
+	}
+
+	// Worker log group
+	logsClient := internalaws.NewLogsClient(awsCfg)
+	logGroup, err := logsClient.DescribeLogGroup(ctx, internalaws.WorkerLogGroup)
+	switch {
+	case err != nil:
+		printRow("Log group", internalaws.WorkerLogGroup+" (error)", cross())
+		fmt.Fprintf(os.Stderr, "    %v\n", err)
+		ok = false
+	case !logGroup.Exists:
+		printRow("Log group", internalaws.WorkerLogGroup+" (missing)", cross())
+		ok = false
+	default:
+		result.LogGroup = internalaws.WorkerLogGroup
+		result.LogRetentionDays = logGroup.RetentionDays
+		printRow("Log group", fmt.Sprintf("%s (%s)", internalaws.WorkerLogGroup, logRetention(logGroup.RetentionDays)), check())
 	}
 
 	// Fargate quota

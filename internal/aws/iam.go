@@ -54,8 +54,9 @@ const ecsTrustPolicy = `{
 
 // CreateExecutionRole creates burst-execution-role idempotently and returns
 // its ARN. The managed ECS execution policy is attached when the role is
-// created. The inline ECR pull policy is put on every call, whether or not
-// the role already existed (PutRolePolicy replaces it), so it stays current.
+// created. The inline policies (burst-ecr-pull, burst-logs) are put on every
+// call, whether or not the role already existed (PutRolePolicy replaces
+// them), so existing roles pick up changes to them.
 func (c *IAMClient) CreateExecutionRole(ctx context.Context) (string, error) {
 	const roleName = "burst-execution-role"
 
@@ -86,6 +87,19 @@ func (c *IAMClient) CreateExecutionRole(ctx context.Context) (string, error) {
 	})
 	if err != nil {
 		return "", &protocol.BurstSetupError{Step: "attach ECR pull policy to execution role", Cause: err.Error()}
+	}
+
+	// Inline policy that lets the awslogs driver recreate the worker log
+	// group (awslogs-create-group) if it is deleted after setup created it.
+	// The managed policy grants logs:CreateLogStream and logs:PutLogEvents
+	// but not logs:CreateLogGroup.
+	_, err = c.client.PutRolePolicy(ctx, &iam.PutRolePolicyInput{
+		RoleName:       aws.String(roleName),
+		PolicyName:     aws.String("burst-logs"),
+		PolicyDocument: aws.String(c.logsPolicy()),
+	})
+	if err != nil {
+		return "", &protocol.BurstSetupError{Step: "attach CloudWatch Logs policy to execution role", Cause: err.Error()}
 	}
 
 	return arn, nil
@@ -170,6 +184,24 @@ func (c *IAMClient) ecrPullPolicy() string {
 				"Effect":   "Allow",
 				"Action":   "ecr:GetAuthorizationToken",
 				"Resource": "*",
+			},
+		},
+	}
+	b, _ := json.Marshal(doc)
+	return string(b)
+}
+
+// logsPolicy returns an inline policy allowing logs:CreateLogGroup on the
+// worker log group in this account. The region is a wildcard because IAM
+// roles are global and the role serves every region burst-core is set up in.
+func (c *IAMClient) logsPolicy() string {
+	doc := map[string]any{
+		"Version": "2012-10-17",
+		"Statement": []map[string]any{
+			{
+				"Effect":   "Allow",
+				"Action":   "logs:CreateLogGroup",
+				"Resource": fmt.Sprintf("arn:aws:logs:*:%s:log-group:%s*", c.accountID, WorkerLogGroup),
 			},
 		},
 	}
