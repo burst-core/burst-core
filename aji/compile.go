@@ -11,8 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-
-	internalaws "github.com/scttfrdmn/burst-core/internal/aws"
 )
 
 // EnvHash returns a SHA256 hash derived from the binary's path, modification time, and size.
@@ -35,6 +33,90 @@ func currentBinaryPath() (string, error) {
 		return "", fmt.Errorf("os.Executable: %w", err)
 	}
 	return filepath.EvalSymlinks(p)
+}
+
+// workerRepo is the ECR repository that holds Go worker images.
+const workerRepo = "burst-workers-go"
+
+// workerImageTag returns the ECR tag of the worker image for a binary's env
+// hash and a CPU architecture: "{envHash}-{arch}", so the amd64 and arm64
+// images of a binary coexist in workerRepo.
+func workerImageTag(envHash, arch string) string {
+	return envHash + "-" + arch
+}
+
+// workerImage identifies a worker image: the binary it is built from, that
+// binary's env hash, the CPU architecture and the ECR tag.
+type workerImage struct {
+	binaryPath string // the binary the env hash is computed from
+	envHash    string
+	arch       string // "amd64" or "arm64"
+	tag        string // workerImageTag(envHash, arch)
+}
+
+// resolveWorkerImage returns the worker image for binaryPath and arch. An
+// empty binaryPath means the running executable and an empty arch means
+// amd64. Setup pushes the image under this tag and Map, MapTolerant and
+// Submit look it up under it, so all four must resolve it here.
+func resolveWorkerImage(binaryPath, arch string) (workerImage, error) {
+	if binaryPath == "" {
+		p, err := currentBinaryPath()
+		if err != nil {
+			return workerImage{}, fmt.Errorf("determining binary path: %w", err)
+		}
+		binaryPath = p
+	}
+	envHash, err := EnvHash(binaryPath)
+	if err != nil {
+		return workerImage{}, err
+	}
+	if arch == "" {
+		arch = "amd64"
+	}
+	return workerImage{
+		binaryPath: binaryPath,
+		envHash:    envHash,
+		arch:       arch,
+		tag:        workerImageTag(envHash, arch),
+	}, nil
+}
+
+// uri returns the image's URI in the ECR registry at ecrBaseURI
+// ({account}.dkr.ecr.{region}.amazonaws.com).
+func (img workerImage) uri(ecrBaseURI string) string {
+	return fmt.Sprintf("%s/%s:%s", ecrBaseURI, workerRepo, img.tag)
+}
+
+// imageChecker is the subset of *internalaws.ECRClient used to check that a
+// worker image exists. Tests substitute a fake.
+type imageChecker interface {
+	ImageExists(ctx context.Context, repoName, tag string) (bool, error)
+}
+
+// verifyWorkerImage returns BurstSetupError if img is not in ECR. before
+// completes the remediation "run aji.Setup() before ...".
+func verifyWorkerImage(ctx context.Context, ecrc imageChecker, img workerImage, before string) error {
+	exists, err := ecrc.ImageExists(ctx, workerRepo, img.tag)
+	if err != nil {
+		return fmt.Errorf("checking ECR image: %w", err)
+	}
+	if !exists {
+		return &BurstSetupError{
+			Step:        "verify ECR image",
+			Cause:       fmt.Sprintf("no image with tag %s in %s", img.tag, workerRepo),
+			Remediation: "run aji.Setup() before " + before,
+		}
+	}
+	return nil
+}
+
+// workerRegistry is the subset of *internalaws.ECRClient used to build and
+// push a worker image. Tests substitute a fake.
+type workerRegistry interface {
+	imageChecker
+	BaseURI() string
+	CreateRepository(ctx context.Context, name string) (string, error)
+	AuthToken(ctx context.Context) (string, error)
 }
 
 // BuildWorkerBinary cross-compiles the Go package at pkgDir for linux/{arch}.
@@ -67,21 +149,14 @@ ENTRYPOINT ["/worker", "--aji-worker"]
 `
 }
 
-// buildAndPushWorkerImage cross-compiles the binary at binaryPath for linux/{arch},
-// packages it into a scratch Docker image, and pushes to ECR.
-// arch is "amd64" or "arm64". Returns the full ECR image URI.
-// Skips build if ECR already has the envHash tag.
-func buildAndPushWorkerImage(ctx context.Context, ecrc *internalaws.ECRClient, binaryPath, envHash, arch string, w io.Writer) (string, error) {
-	if arch == "" {
-		arch = "amd64"
-	}
-	const lang = "go"
-	// Include arch in the tag so amd64 and arm64 images coexist in the same repo
-	tag := envHash + "-" + arch
-	repoName := "burst-workers-" + lang
-	imageURI := fmt.Sprintf("%s/%s:%s", ecrc.BaseURI(), repoName, tag)
+// buildAndPushWorkerImage cross-compiles img's binary for linux/{img.arch},
+// packages it into a scratch Docker image, and pushes it to ECR as img.tag.
+// Returns the full ECR image URI. Skips the build if ECR already has the tag.
+func buildAndPushWorkerImage(ctx context.Context, ecrc workerRegistry, img workerImage, w io.Writer) (string, error) {
+	binaryPath, arch := img.binaryPath, img.arch
+	imageURI := img.uri(ecrc.BaseURI())
 
-	exists, err := ecrc.ImageExists(ctx, repoName, tag)
+	exists, err := ecrc.ImageExists(ctx, workerRepo, img.tag)
 	if err != nil {
 		return "", fmt.Errorf("checking ECR for existing image: %w", err)
 	}
@@ -89,7 +164,7 @@ func buildAndPushWorkerImage(ctx context.Context, ecrc *internalaws.ECRClient, b
 		return imageURI, nil
 	}
 
-	if _, err := ecrc.CreateRepository(ctx, repoName); err != nil {
+	if _, err := ecrc.CreateRepository(ctx, workerRepo); err != nil {
 		return "", fmt.Errorf("creating ECR repository: %w", err)
 	}
 

@@ -330,6 +330,72 @@ func TestAjiMapPanickingItem(t *testing.T) {
 	})
 }
 
+// TestAjiDetachedSession verifies the detached workflow: Submit returns once
+// the workers are launched, then Attach, Status and Collect reconnect to the
+// session by its ID, as a later process would.
+func TestAjiDetachedSession(t *testing.T) {
+	requireE2E(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	defer cancel()
+
+	workerBin := getWorkerBinary(t)
+	items := []int{0, 1, 2, 3, 4, 5, 6, 7}
+	s, err := aji.Session(ctx,
+		aji.WithWorkers(2),
+		aji.WithCPU(1),
+		aji.WithMemory(2),
+		aji.WithWorkerBinaryPath(workerBin),
+	)
+	if err != nil {
+		t.Fatalf("Session failed: %v", err)
+	}
+	id, err := aji.Submit(ctx, s, items, double)
+	if err != nil {
+		t.Fatalf("Submit failed: %v", err)
+	}
+	t.Logf("submitted session %s", id)
+
+	attached, err := aji.Attach(ctx, id)
+	if err != nil {
+		t.Fatalf("Attach(%s) failed: %v", id, err)
+	}
+	t.Cleanup(func() {
+		if err := attached.Cleanup(context.Background()); err != nil {
+			t.Logf("Cleanup(%s): %v", id, err)
+		}
+	})
+
+	st, err := attached.Status(ctx)
+	if err != nil {
+		t.Fatalf("Status failed: %v", err)
+	}
+	if st.SessionID != id || st.TasksTotal != 2 {
+		t.Errorf("Status() = session %q with %d tasks, want %q with 2", st.SessionID, st.TasksTotal, id)
+	}
+	t.Logf("after Submit: status %s, %d/%d tasks complete", st.Status, st.TasksComplete, st.TasksTotal)
+
+	results, err := aji.Collect[int](ctx, attached)
+	if err != nil {
+		t.Fatalf("Collect failed: %v", err)
+	}
+	if len(results) != len(items) {
+		t.Fatalf("expected %d results, got %d", len(items), len(results))
+	}
+	for i, got := range results {
+		if want := items[i] * 2; got != want {
+			t.Errorf("results[%d] = %d, want %d", i, got, want)
+		}
+	}
+
+	st, err = attached.Status(ctx)
+	if err != nil {
+		t.Fatalf("Status after Collect failed: %v", err)
+	}
+	if st.TasksComplete != st.TasksTotal || st.TasksFailed != 0 {
+		t.Errorf("after Collect: %d/%d tasks complete, %d failed", st.TasksComplete, st.TasksTotal, st.TasksFailed)
+	}
+}
+
 // TestAjiLarger exercises chunking with more items than workers.
 func TestAjiLarger(t *testing.T) {
 	requireE2E(t)

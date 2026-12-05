@@ -108,39 +108,16 @@ func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts .
 	sessionID := protocol.GenerateSessionID(protocol.LangGo)
 	now := time.Now().UTC()
 
-	// Resolve ECR image URI
-	binaryPath := o.BinaryPath
-	if binaryPath == "" {
-		binaryPath, err = currentBinaryPath()
-		if err != nil {
-			return nil, fmt.Errorf("determining binary path: %w", err)
-		}
-	}
-	envHash, err := EnvHash(binaryPath)
+	// Resolve the worker image and verify it is in ECR
+	img, err := resolveWorkerImage(o.BinaryPath, o.Arch)
 	if err != nil {
 		return nil, err
 	}
-	arch := o.Arch
-	if arch == "" {
-		arch = "amd64"
+	ecrc := internalaws.NewECRClient(awsCfg, extractAccountID(cfg.ECRBaseURI))
+	if err := verifyWorkerImage(ctx, ecrc, img, "calling Map()"); err != nil {
+		return nil, err
 	}
-	accountID := extractAccountID(cfg.ECRBaseURI)
-	ecrc := internalaws.NewECRClient(awsCfg, accountID)
-	tag := envHash + "-" + arch
-	imageURI := fmt.Sprintf("%s/burst-workers-go:%s", cfg.ECRBaseURI, tag)
-
-	// Verify image exists
-	exists, err := ecrc.ImageExists(ctx, "burst-workers-go", tag)
-	if err != nil {
-		return nil, fmt.Errorf("checking ECR image: %w", err)
-	}
-	if !exists {
-		return nil, &BurstSetupError{
-			Step:        "verify ECR image",
-			Cause:       fmt.Sprintf("no image with tag %s in burst-workers-go", tag),
-			Remediation: "run aji.Setup() before calling Map()",
-		}
-	}
+	imageURI := img.uri(cfg.ECRBaseURI)
 
 	m := &protocol.Manifest{
 		SessionStatus: protocol.SessionStatus{
@@ -152,7 +129,7 @@ func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts .
 			CreatedAt:    now,
 			UpdatedAt:    now,
 		},
-		EnvHash:          envHash,
+		EnvHash:          img.envHash,
 		LibraryVersion:   version,
 		WorkersRequested: o.Workers,
 		WorkersActual:    actualWorkers,
@@ -208,7 +185,7 @@ func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts .
 		securityGroups:   []string{sg},
 		spot:             o.Spot,
 		quotaVCPU:        quotaVCPU,
-		arch:             arch,
+		arch:             img.arch,
 	}); err != nil {
 		return nil, err
 	}
@@ -330,39 +307,16 @@ func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error)
 	sessionID := protocol.GenerateSessionID(protocol.LangGo)
 	now := time.Now().UTC()
 
-	// Resolve ECR image URI
-	binaryPath := o.BinaryPath
-	if binaryPath == "" {
-		binaryPath, err = currentBinaryPath()
-		if err != nil {
-			return nil, fmt.Errorf("determining binary path: %w", err)
-		}
-	}
-	envHash, err := EnvHash(binaryPath)
+	// Resolve the worker image and verify it is in ECR
+	img, err := resolveWorkerImage(o.BinaryPath, o.Arch)
 	if err != nil {
 		return nil, err
 	}
-	arch := o.Arch
-	if arch == "" {
-		arch = "amd64"
+	ecrc := internalaws.NewECRClient(awsCfg, extractAccountID(cfg.ECRBaseURI))
+	if err := verifyWorkerImage(ctx, ecrc, img, "calling MapTolerant()"); err != nil {
+		return nil, err
 	}
-	accountID := extractAccountID(cfg.ECRBaseURI)
-	ecrc := internalaws.NewECRClient(awsCfg, accountID)
-	tag := envHash + "-" + arch
-	imageURI := fmt.Sprintf("%s/burst-workers-go:%s", cfg.ECRBaseURI, tag)
-
-	// Verify image exists
-	exists, err := ecrc.ImageExists(ctx, "burst-workers-go", tag)
-	if err != nil {
-		return nil, fmt.Errorf("checking ECR image: %w", err)
-	}
-	if !exists {
-		return nil, &BurstSetupError{
-			Step:        "verify ECR image",
-			Cause:       fmt.Sprintf("no image with tag %s in burst-workers-go", tag),
-			Remediation: "run aji.Setup() before calling MapTolerant()",
-		}
-	}
+	imageURI := img.uri(cfg.ECRBaseURI)
 
 	m := &protocol.Manifest{
 		SessionStatus: protocol.SessionStatus{
@@ -374,7 +328,7 @@ func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error)
 			CreatedAt:    now,
 			UpdatedAt:    now,
 		},
-		EnvHash:          envHash,
+		EnvHash:          img.envHash,
 		LibraryVersion:   version,
 		WorkersRequested: o.Workers,
 		WorkersActual:    actualWorkers,
@@ -430,7 +384,7 @@ func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error)
 		securityGroups:   []string{sg},
 		spot:             o.Spot,
 		quotaVCPU:        quotaVCPU,
-		arch:             arch,
+		arch:             img.arch,
 	}); err != nil {
 		return nil, err
 	}
@@ -627,15 +581,7 @@ func Setup(ctx context.Context, opts ...SetupOption) error {
 		return err
 	}
 
-	binaryPath := so.BinaryPath
-	if binaryPath == "" {
-		binaryPath, err = currentBinaryPath()
-		if err != nil {
-			return fmt.Errorf("determining binary path: %w", err)
-		}
-	}
-
-	envHash, err := EnvHash(binaryPath)
+	img, err := resolveWorkerImage(so.BinaryPath, so.Arch)
 	if err != nil {
 		return err
 	}
@@ -647,11 +593,7 @@ func Setup(ctx context.Context, opts ...SetupOption) error {
 	accountID := extractAccountID(cfg.ECRBaseURI)
 	ecrc := internalaws.NewECRClient(awsCfg, accountID)
 
-	arch := so.Arch
-	if arch == "" {
-		arch = "amd64"
-	}
-	imageURI, err := buildAndPushWorkerImage(ctx, ecrc, binaryPath, envHash, arch, os.Stderr)
+	imageURI, err := buildAndPushWorkerImage(ctx, ecrc, img, os.Stderr)
 	if err != nil {
 		return err
 	}
