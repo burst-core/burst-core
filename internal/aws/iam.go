@@ -52,107 +52,101 @@ const ecsTrustPolicy = `{
   }]
 }`
 
-// CreateExecutionRole creates burst-execution-role idempotently.
-// Returns the role ARN.
+// CreateExecutionRole creates burst-execution-role idempotently and returns
+// its ARN. The managed ECS execution policy is attached when the role is
+// created. The inline ECR pull policy is put on every call, whether or not
+// the role already existed (PutRolePolicy replaces it), so it stays current.
 func (c *IAMClient) CreateExecutionRole(ctx context.Context) (string, error) {
 	const roleName = "burst-execution-role"
 
-	// Check if already exists
-	out, err := c.client.GetRole(ctx, &iam.GetRoleInput{RoleName: aws.String(roleName)})
-	if err == nil {
-		return aws.ToString(out.Role.Arn), nil
-	}
-	if !isIAMNoSuchEntity(err) {
-		return "", &protocol.BurstSetupError{
-			Step:  "check IAM execution role",
-			Cause: err.Error(),
-		}
+	arn, created, err := c.ensureRole(ctx, roleName, "execution", "burst-core ECS task execution role")
+	if err != nil {
+		return "", err
 	}
 
-	// Create the role
-	createOut, err := c.client.CreateRole(ctx, &iam.CreateRoleInput{
-		RoleName:                 aws.String(roleName),
-		AssumeRolePolicyDocument: aws.String(ecsTrustPolicy),
-		Description:              aws.String("burst-core ECS task execution role"),
-		Tags: []types.Tag{
-			{Key: aws.String("managed-by"), Value: aws.String("burst-core")},
-		},
-	})
-	if err != nil {
-		return "", &protocol.BurstSetupError{
-			Step:        "create IAM execution role",
-			Cause:       err.Error(),
-			Remediation: "ensure your AWS identity has iam:CreateRole permission",
-		}
-	}
-
-	// Attach managed ECS execution policy
-	_, err = c.client.AttachRolePolicy(ctx, &iam.AttachRolePolicyInput{
-		RoleName:  aws.String(roleName),
-		PolicyArn: aws.String("arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"),
-	})
-	if err != nil {
-		return "", &protocol.BurstSetupError{
-			Step:  "attach ECS execution policy to execution role",
-			Cause: err.Error(),
+	if created {
+		// Attach managed ECS execution policy
+		_, err = c.client.AttachRolePolicy(ctx, &iam.AttachRolePolicyInput{
+			RoleName:  aws.String(roleName),
+			PolicyArn: aws.String("arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"),
+		})
+		if err != nil {
+			return "", &protocol.BurstSetupError{
+				Step:  "attach ECS execution policy to execution role",
+				Cause: err.Error(),
+			}
 		}
 	}
 
 	// Inline ECR pull policy for burst-workers-* repos
-	ecrPolicy := c.ecrPullPolicy()
 	_, err = c.client.PutRolePolicy(ctx, &iam.PutRolePolicyInput{
 		RoleName:       aws.String(roleName),
 		PolicyName:     aws.String("burst-ecr-pull"),
-		PolicyDocument: aws.String(ecrPolicy),
+		PolicyDocument: aws.String(c.ecrPullPolicy()),
 	})
 	if err != nil {
 		return "", &protocol.BurstSetupError{Step: "attach ECR pull policy to execution role", Cause: err.Error()}
 	}
 
-	return aws.ToString(createOut.Role.Arn), nil
+	return arn, nil
 }
 
-// CreateTaskRole creates burst-task-role idempotently.
-// Returns the role ARN.
+// CreateTaskRole creates burst-task-role idempotently and returns its ARN.
+// The inline S3 policy, scoped to bucket, is put on every call, whether or
+// not the role already existed (PutRolePolicy replaces it), so workers can
+// reach the bucket setup is configuring even if an earlier run used another.
 func (c *IAMClient) CreateTaskRole(ctx context.Context, bucket string) (string, error) {
 	const roleName = "burst-task-role"
 
-	out, err := c.client.GetRole(ctx, &iam.GetRoleInput{RoleName: aws.String(roleName)})
-	if err == nil {
-		return aws.ToString(out.Role.Arn), nil
-	}
-	if !isIAMNoSuchEntity(err) {
-		return "", &protocol.BurstSetupError{Step: "check IAM task role", Cause: err.Error()}
-	}
-
-	createOut, err := c.client.CreateRole(ctx, &iam.CreateRoleInput{
-		RoleName:                 aws.String(roleName),
-		AssumeRolePolicyDocument: aws.String(ecsTrustPolicy),
-		Description:              aws.String("burst-core ECS task role (S3 access)"),
-		Tags: []types.Tag{
-			{Key: aws.String("managed-by"), Value: aws.String("burst-core")},
-		},
-	})
+	arn, _, err := c.ensureRole(ctx, roleName, "task", "burst-core ECS task role (S3 access)")
 	if err != nil {
-		return "", &protocol.BurstSetupError{
-			Step:        "create IAM task role",
-			Cause:       err.Error(),
-			Remediation: "ensure your AWS identity has iam:CreateRole permission",
-		}
+		return "", err
 	}
 
 	// Inline S3 policy scoped to the burst bucket
-	s3Policy := c.s3AccessPolicy(bucket)
 	_, err = c.client.PutRolePolicy(ctx, &iam.PutRolePolicyInput{
 		RoleName:       aws.String(roleName),
 		PolicyName:     aws.String("burst-s3-access"),
-		PolicyDocument: aws.String(s3Policy),
+		PolicyDocument: aws.String(c.s3AccessPolicy(bucket)),
 	})
 	if err != nil {
 		return "", &protocol.BurstSetupError{Step: "attach S3 policy to task role", Cause: err.Error()}
 	}
 
-	return aws.ToString(createOut.Role.Arn), nil
+	return arn, nil
+}
+
+// ensureRole returns the ARN of roleName, creating it with the ECS tasks
+// trust policy if it does not exist. created reports whether it was created.
+// kind ("execution" or "task") names the role in BurstSetupError steps.
+func (c *IAMClient) ensureRole(ctx context.Context, roleName, kind, description string) (arn string, created bool, err error) {
+	out, err := c.client.GetRole(ctx, &iam.GetRoleInput{RoleName: aws.String(roleName)})
+	if err == nil {
+		return aws.ToString(out.Role.Arn), false, nil
+	}
+	if !isIAMNoSuchEntity(err) {
+		return "", false, &protocol.BurstSetupError{
+			Step:  "check IAM " + kind + " role",
+			Cause: err.Error(),
+		}
+	}
+
+	createOut, err := c.client.CreateRole(ctx, &iam.CreateRoleInput{
+		RoleName:                 aws.String(roleName),
+		AssumeRolePolicyDocument: aws.String(ecsTrustPolicy),
+		Description:              aws.String(description),
+		Tags: []types.Tag{
+			{Key: aws.String("managed-by"), Value: aws.String("burst-core")},
+		},
+	})
+	if err != nil {
+		return "", false, &protocol.BurstSetupError{
+			Step:        "create IAM " + kind + " role",
+			Cause:       err.Error(),
+			Remediation: "ensure your AWS identity has iam:CreateRole permission",
+		}
+	}
+	return aws.ToString(createOut.Role.Arn), true, nil
 }
 
 // ecrPullPolicy returns an inline policy allowing ECR pulls on burst-workers-* repos.
