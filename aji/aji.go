@@ -26,7 +26,11 @@ type Result[U any] struct {
 
 // Map distributes items across AWS ECS workers, calling fn on each item.
 // fn must have been registered with Register() before calling Map().
-// Results are returned in the same order as items.
+// Results are returned in the same order as items. Empty items return an
+// empty slice without reading the config or calling AWS.
+//
+// If the Fargate vCPU quota fits fewer workers than requested, Map prints a
+// warning and runs with fewer.
 //
 // Errors:
 //   - BurstPartialError if any item fails, including when every item fails.
@@ -34,8 +38,12 @@ type Result[U any] struct {
 //     crashed, or its ECS task stopped) contributes one error per item, at
 //     that chunk's positions.
 //   - BurstCostLimitError if max_cost is hit before launching workers
-//   - BurstQuotaError if workers were reduced due to quota (job still runs)
+//   - BurstQuotaError if the vCPU quota fits no worker at all (ActualWorkers
+//     0); nothing is provisioned
 //   - BurstTimeoutError if WithTimeout expires or the context is done
+//
+// Workers, CPU and memory must be greater than 0 once options and config are
+// merged; otherwise Map returns an error before calling AWS.
 func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts ...Option) ([]U, error) {
 	if err := validateSerializable(items); err != nil {
 		return nil, err
@@ -43,6 +51,9 @@ func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts .
 	fnName, err := registeredFnName(fn)
 	if err != nil {
 		return nil, err
+	}
+	if len(items) == 0 {
+		return []U{}, nil
 	}
 
 	o := &options{}
@@ -53,6 +64,9 @@ func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts .
 	defer cancel()
 	cfg, err := applyConfig(o)
 	if err != nil {
+		return nil, err
+	}
+	if err := validateResources(o); err != nil {
 		return nil, err
 	}
 
@@ -72,23 +86,16 @@ func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts .
 		}
 	}
 
-	// Quota check
-	quotac := internalaws.NewQuotaClient(awsCfg)
-	quotaVCPU, _ := quotac.GetFargateOnDemandVCPUQuota(ctx)
-	if o.Spot {
-		if q, err := quotac.GetFargateSpotVCPUQuota(ctx); err == nil {
-			quotaVCPU = q
-		}
+	// Quota check: fewer workers if the vCPU quota is short, an error if none fit
+	quotaName, quotaVCPU := fargateVCPUQuota(ctx, internalaws.NewQuotaClient(awsCfg), o.Spot)
+	actualWorkers, err := workersWithinQuota(o.Workers, o.CPU, quotaName, quotaVCPU)
+	if err != nil {
+		return nil, err
 	}
-	actualWorkers := o.Workers
-	if quotaVCPU > 0 {
-		maxWorkers := int(quotaVCPU) / o.CPU
-		if maxWorkers < actualWorkers {
-			actualWorkers = maxWorkers
-			lines := internalcost.QuotaWarningLines(o.Workers, actualWorkers, float64(o.Workers*o.CPU), float64(actualWorkers*o.CPU))
-			fmt.Fprintln(os.Stdout, lines[0])
-			fmt.Fprintln(os.Stdout, lines[1])
-		}
+	if actualWorkers < o.Workers {
+		lines := internalcost.QuotaWarningLines(o.Workers, actualWorkers, float64(o.Workers*o.CPU), float64(actualWorkers*o.CPU))
+		fmt.Fprintln(os.Stdout, lines[0])
+		fmt.Fprintln(os.Stdout, lines[1])
 	}
 	if o.CostAlert > 0 && costPerHour > o.CostAlert {
 		fmt.Fprintln(os.Stdout, internalcost.CostAlertLine(o.CostAlert))
@@ -101,8 +108,7 @@ func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts .
 
 	// Chunk items
 	chunks := chunkItems(items, actualWorkers)
-	avgItems := len(items) / len(chunks)
-	fmt.Fprintln(os.Stdout, internalcost.ChunksLine(len(chunks), avgItems))
+	fmt.Fprintln(os.Stdout, internalcost.ChunksLine(len(chunks), avgChunkSize(len(items), len(chunks))))
 
 	// Generate session ID and write manifest
 	sessionID := protocol.GenerateSessionID(protocol.LangGo)
@@ -234,7 +240,8 @@ func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts .
 // BurstPartialError. Per-item failures are reported via Result.Err.
 // Infrastructure failures (AWS errors, timeouts) are still returned as error.
 // A task whose worker failed as a whole reports its error in Result.Err for
-// each of its items.
+// each of its items. Empty items, invalid resources and a quota that fits no
+// worker are handled as in Map.
 func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts ...Option) ([]Result[U], error) {
 	if err := validateSerializable(items); err != nil {
 		return nil, err
@@ -242,6 +249,9 @@ func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error)
 	fnName, err := registeredFnName(fn)
 	if err != nil {
 		return nil, err
+	}
+	if len(items) == 0 {
+		return []Result[U]{}, nil
 	}
 
 	o := &options{}
@@ -252,6 +262,9 @@ func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error)
 	defer cancel()
 	cfg, err := applyConfig(o)
 	if err != nil {
+		return nil, err
+	}
+	if err := validateResources(o); err != nil {
 		return nil, err
 	}
 
@@ -271,23 +284,16 @@ func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error)
 		}
 	}
 
-	// Quota check
-	quotac := internalaws.NewQuotaClient(awsCfg)
-	quotaVCPU, _ := quotac.GetFargateOnDemandVCPUQuota(ctx)
-	if o.Spot {
-		if q, err := quotac.GetFargateSpotVCPUQuota(ctx); err == nil {
-			quotaVCPU = q
-		}
+	// Quota check: fewer workers if the vCPU quota is short, an error if none fit
+	quotaName, quotaVCPU := fargateVCPUQuota(ctx, internalaws.NewQuotaClient(awsCfg), o.Spot)
+	actualWorkers, err := workersWithinQuota(o.Workers, o.CPU, quotaName, quotaVCPU)
+	if err != nil {
+		return nil, err
 	}
-	actualWorkers := o.Workers
-	if quotaVCPU > 0 {
-		maxWorkers := int(quotaVCPU) / o.CPU
-		if maxWorkers < actualWorkers {
-			actualWorkers = maxWorkers
-			lines := internalcost.QuotaWarningLines(o.Workers, actualWorkers, float64(o.Workers*o.CPU), float64(actualWorkers*o.CPU))
-			fmt.Fprintln(os.Stdout, lines[0])
-			fmt.Fprintln(os.Stdout, lines[1])
-		}
+	if actualWorkers < o.Workers {
+		lines := internalcost.QuotaWarningLines(o.Workers, actualWorkers, float64(o.Workers*o.CPU), float64(actualWorkers*o.CPU))
+		fmt.Fprintln(os.Stdout, lines[0])
+		fmt.Fprintln(os.Stdout, lines[1])
 	}
 	if o.CostAlert > 0 && costPerHour > o.CostAlert {
 		fmt.Fprintln(os.Stdout, internalcost.CostAlertLine(o.CostAlert))
@@ -300,8 +306,7 @@ func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error)
 
 	// Chunk items
 	chunks := chunkItems(items, actualWorkers)
-	avgItems := len(items) / len(chunks)
-	fmt.Fprintln(os.Stdout, internalcost.ChunksLine(len(chunks), avgItems))
+	fmt.Fprintln(os.Stdout, internalcost.ChunksLine(len(chunks), avgChunkSize(len(items), len(chunks))))
 
 	// Generate session ID and write manifest
 	sessionID := protocol.GenerateSessionID(protocol.LangGo)

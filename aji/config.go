@@ -137,3 +137,19 @@ func applyConfig(o *options) (*internalconfig.Config, error) {
 	}
 	return cfg, nil
 }
+
+// validateResources returns an error unless the worker count, vCPUs and
+// memory per worker are all greater than 0. Call it after applyConfig, on the
+// merged options.
+func validateResources(o *options) error {
+	var errs []error
+	check := func(what string, v int, option, key string) {
+		if v <= 0 {
+			errs = append(errs, fmt.Errorf("aji: %s must be greater than 0, got %d (set it with %s or %s in ~/.burst/config.json)", what, v, option, key))
+		}
+	}
+	check("workers", o.Workers, "WithWorkers", "default_workers")
+	check("CPU per worker", o.CPU, "WithCPU", "default_cpu")
+	check("memory per worker (GB)", o.MemoryGB, "WithMemory", "default_memory_gb")
+	return errors.Join(errs...)
+}
