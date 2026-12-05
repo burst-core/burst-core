@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Worker tasks are launched with `startedBy` set to the session ID and tagged `burst-session-id` and `burst-task-id`, so they can be identified in the ECS console and CLI.
   - **Callers now need `ecs:ListTasks` and `ecs:DescribeTasks`.** Without them aji prints one warning and waits on the status files and the timeout.
 - aji: a task that failed as a whole (status `failed`, `.error`, no `.result`) no longer turns `Map` into an opaque download error or makes `MapTolerant` return nothing ([#40](https://github.com/scttfrdmn/burst-core/issues/40)). Each of its items gets the task's error at its original position: `Map` and `Collect` return `BurstPartialError` (also when every item failed) and `MapTolerant` returns per-item `Result.Err`
+- aji: detached sessions work again ([#38](https://github.com/scttfrdmn/burst-core/issues/38)). `Submit` looked up the worker image under the bare env hash, but `Setup` pushes `{envHash}-{arch}`, so `Submit` always failed with `BurstSetupError`. `Setup`, `Map`, `MapTolerant` and `Submit` now resolve the binary, env hash, architecture and tag in one place. `Submit` also:
+  - honours `WithArch` and `WithWorkerBinaryPath`, and registers the task definition for the requested architecture (it was always x86_64)
+  - checks the image before writing anything to S3, so a missing image no longer leaves a session manifest stuck at `initializing`
 
 ### Removed
 - `SPEC.md` (pre-implementation spec, out of date), `REFACTOR.md` (a plan for staRburst) and a stray `mnt/` spec dump
