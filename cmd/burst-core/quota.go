@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 
@@ -67,23 +68,46 @@ func runQuotaCheck(cmd *cobra.Command, args []string) {
 		region,
 	)
 
-	switch errOD {
-	case nil:
+	switch classifyQuotaErr(errOD) {
+	case quotaKnown:
 		fmt.Printf("  %-28s %.1f vCPUs\n", "Fargate on-demand vCPUs:", onDemand)
-	case internalaws.ErrQuotaNotFound:
+	case quotaUnknown:
 		fmt.Printf("  %-28s (quota not available in this region)\n", "Fargate on-demand vCPUs:")
 	default:
 		fmt.Printf("  %-28s error: %v\n", "Fargate on-demand vCPUs:", errOD)
 	}
 
-	switch errSpot {
-	case nil:
+	switch classifyQuotaErr(errSpot) {
+	case quotaKnown:
 		fmt.Printf("  %-28s %.1f vCPUs\n", "Fargate Spot vCPUs:", spot)
-	case internalaws.ErrQuotaNotFound:
+	case quotaUnknown:
 		fmt.Printf("  %-28s (quota not available in this region)\n", "Fargate Spot vCPUs:")
 	default:
 		fmt.Printf("  %-28s error: %v\n", "Fargate Spot vCPUs:", errSpot)
 	}
 
 	fmt.Printf("\n  Request increase: %s\n", consoleLink)
+}
+
+// quotaOutcome is how the CLI reports a Fargate quota lookup.
+type quotaOutcome int
+
+const (
+	quotaKnown   quotaOutcome = iota // the lookup returned a value
+	quotaUnknown                     // Service Quotas has no value; report "unknown" and carry on
+	quotaFailed                      // the lookup itself failed
+)
+
+// classifyQuotaErr maps an error from a QuotaClient lookup to a quotaOutcome.
+// QuotaClient wraps ErrQuotaNotFound with the service and quota codes, so the
+// check must be errors.Is, not ==.
+func classifyQuotaErr(err error) quotaOutcome {
+	switch {
+	case err == nil:
+		return quotaKnown
+	case errors.Is(err, internalaws.ErrQuotaNotFound):
+		return quotaUnknown
+	default:
+		return quotaFailed
+	}
 }

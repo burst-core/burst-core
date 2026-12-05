@@ -153,11 +153,12 @@ func runStatus(cmd *cobra.Command, args []string) {
 	// Fargate quota
 	quotaClient := internalaws.NewQuotaClient(awsCfg)
 	quota, err := quotaClient.GetFargateOnDemandVCPUQuota(ctx)
-	if err != nil && err != internalaws.ErrQuotaNotFound {
+	switch classifyQuotaErr(err) {
+	case quotaFailed:
 		printRow("Fargate quota", "error", cross())
-	} else if err == internalaws.ErrQuotaNotFound {
+	case quotaUnknown:
 		printRow("Fargate quota", "unknown", "")
-	} else {
+	default:
 		result.FargateQuotaVCPU = quota
 		fmt.Printf("  %-16s %.0f vCPUs on-demand\n", "Fargate quota:", quota)
 	}
