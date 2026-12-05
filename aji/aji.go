@@ -246,7 +246,9 @@ func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts .
 
 	// Cleanup task/status files (keep manifest)
 	go cleanupTaskFiles(context.Background(), s3c, cfg.S3Bucket, sessionID, len(chunks))
-	go func() { _ = ecsc.DeregisterAllRevisions(context.Background(), "burst-"+sessionID) }()
+	go func() {
+		_ = ecsc.DeregisterAllRevisions(context.Background(), internalaws.SessionTaskFamily(sessionID))
+	}()
 
 	return assembleResults[U](payloads)
 }
@@ -466,7 +468,9 @@ func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error)
 
 	// Cleanup task/status files (keep manifest)
 	go cleanupTaskFiles(context.Background(), s3c, cfg.S3Bucket, sessionID, len(chunks))
-	go func() { _ = ecsc.DeregisterAllRevisions(context.Background(), "burst-"+sessionID) }()
+	go func() {
+		_ = ecsc.DeregisterAllRevisions(context.Background(), internalaws.SessionTaskFamily(sessionID))
+	}()
 
 	return assembleResultsTolerant[U](payloads)
 }
