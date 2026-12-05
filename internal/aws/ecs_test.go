@@ -3,6 +3,9 @@ package aws
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -23,6 +26,7 @@ type mockECS struct {
 	runTask                    func(context.Context, *ecs.RunTaskInput, ...func(*ecs.Options)) (*ecs.RunTaskOutput, error)
 	stopTask                   func(context.Context, *ecs.StopTaskInput, ...func(*ecs.Options)) (*ecs.StopTaskOutput, error)
 	describeTasks              func(context.Context, *ecs.DescribeTasksInput, ...func(*ecs.Options)) (*ecs.DescribeTasksOutput, error)
+	listTasks                  func(context.Context, *ecs.ListTasksInput, ...func(*ecs.Options)) (*ecs.ListTasksOutput, error)
 }
 
 func (m *mockECS) DescribeClusters(ctx context.Context, in *ecs.DescribeClustersInput, opts ...func(*ecs.Options)) (*ecs.DescribeClustersOutput, error) {
@@ -69,6 +73,12 @@ func (m *mockECS) StopTask(ctx context.Context, in *ecs.StopTaskInput, opts ...f
 }
 func (m *mockECS) DescribeTasks(ctx context.Context, in *ecs.DescribeTasksInput, opts ...func(*ecs.Options)) (*ecs.DescribeTasksOutput, error) {
 	return m.describeTasks(ctx, in, opts...)
+}
+func (m *mockECS) ListTasks(ctx context.Context, in *ecs.ListTasksInput, opts ...func(*ecs.Options)) (*ecs.ListTasksOutput, error) {
+	if m.listTasks != nil {
+		return m.listTasks(ctx, in, opts...)
+	}
+	return &ecs.ListTasksOutput{}, nil
 }
 
 func TestCreateCluster_alreadyActive(t *testing.T) {
@@ -181,5 +191,273 @@ func TestDescribeTasks(t *testing.T) {
 	}
 	if statuses[0].Failed {
 		t.Error("exit code 0 should not be failed")
+	}
+}
+
+func tagMap(tags []types.Tag) map[string]string {
+	m := map[string]string{}
+	for _, t := range tags {
+		m[aws.ToString(t.Key)] = aws.ToString(t.Value)
+	}
+	return m
+}
+
+func TestRunTask_startedByAndTags(t *testing.T) {
+	const sessionID = "go-20261204-a3f7b2c1"
+	var got *ecs.RunTaskInput
+	c := &ECSClient{client: &mockECS{
+		runTask: func(_ context.Context, in *ecs.RunTaskInput, _ ...func(*ecs.Options)) (*ecs.RunTaskOutput, error) {
+			got = in
+			return &ecs.RunTaskOutput{Tasks: []types.Task{{TaskArn: aws.String("arn:task/1")}}}, nil
+		},
+	}, cluster: "burst-cluster"}
+
+	if _, err := c.RunTask(context.Background(), RunTaskOptions{
+		TaskDefinitionARN: "arn:td",
+		SessionID:         sessionID,
+		TaskID:            "task-0003",
+	}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if aws.ToString(got.StartedBy) != sessionID {
+		t.Errorf("StartedBy = %q, want %q", aws.ToString(got.StartedBy), sessionID)
+	}
+	tags := tagMap(got.Tags)
+	want := map[string]string{
+		"managed-by":       "burst-core",
+		"burst-session-id": sessionID,
+		"burst-task-id":    "task-0003",
+	}
+	for k, v := range want {
+		if tags[k] != v {
+			t.Errorf("tag %s = %q, want %q", k, tags[k], v)
+		}
+	}
+}
+
+func TestRunTask_noSessionID(t *testing.T) {
+	var got *ecs.RunTaskInput
+	c := &ECSClient{client: &mockECS{
+		runTask: func(_ context.Context, in *ecs.RunTaskInput, _ ...func(*ecs.Options)) (*ecs.RunTaskOutput, error) {
+			got = in
+			return &ecs.RunTaskOutput{Tasks: []types.Task{{TaskArn: aws.String("arn:task/1")}}}, nil
+		},
+	}, cluster: "burst-cluster"}
+
+	if _, err := c.RunTask(context.Background(), RunTaskOptions{TaskDefinitionARN: "arn:td"}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got.StartedBy != nil {
+		t.Errorf("StartedBy = %q, want unset", aws.ToString(got.StartedBy))
+	}
+	if len(got.Tags) != 1 {
+		t.Errorf("tags = %v, want only managed-by", tagMap(got.Tags))
+	}
+}
+
+func TestRunTask_invalidStartedBy(t *testing.T) {
+	for _, id := range []string{"bad id", "go:20261204", strings.Repeat("a", 129)} {
+		c := &ECSClient{client: &mockECS{
+			runTask: func(_ context.Context, _ *ecs.RunTaskInput, _ ...func(*ecs.Options)) (*ecs.RunTaskOutput, error) {
+				t.Fatal("RunTask should not be called with an invalid startedBy")
+				return nil, nil
+			},
+		}, cluster: "burst-cluster"}
+		if _, err := c.RunTask(context.Background(), RunTaskOptions{TaskDefinitionARN: "arn:td", SessionID: id}); err == nil {
+			t.Errorf("session ID %q: expected error", id)
+		}
+	}
+}
+
+func TestListSessionTasks(t *testing.T) {
+	const sessionID = "go-20261204-a3f7b2c1"
+	arn := func(i int) string { return fmt.Sprintf("arn:aws:ecs:us-east-1:123:task/burst-cluster/%03d", i) }
+
+	// RUNNING: arns 0-119 over two pages. STOPPED: arns 119-149 (119 moved
+	// from RUNNING to STOPPED between the two calls), so 150 unique tasks.
+	var runningPage1, runningPage2, stopped []string
+	for i := 0; i < 100; i++ {
+		runningPage1 = append(runningPage1, arn(i))
+	}
+	for i := 100; i < 120; i++ {
+		runningPage2 = append(runningPage2, arn(i))
+	}
+	for i := 119; i < 150; i++ {
+		stopped = append(stopped, arn(i))
+	}
+
+	var listed []types.DesiredStatus
+	var batches []int
+	exit137 := int32(137)
+	c := &ECSClient{client: &mockECS{
+		listTasks: func(_ context.Context, in *ecs.ListTasksInput, _ ...func(*ecs.Options)) (*ecs.ListTasksOutput, error) {
+			if aws.ToString(in.Cluster) != "burst-cluster" {
+				t.Errorf("Cluster = %q", aws.ToString(in.Cluster))
+			}
+			if aws.ToString(in.StartedBy) != sessionID {
+				t.Errorf("StartedBy = %q, want %q", aws.ToString(in.StartedBy), sessionID)
+			}
+			if in.Family != nil {
+				t.Errorf("Family = %q, want unset", aws.ToString(in.Family))
+			}
+			listed = append(listed, in.DesiredStatus)
+			switch {
+			case in.DesiredStatus == types.DesiredStatusRunning && in.NextToken == nil:
+				return &ecs.ListTasksOutput{TaskArns: runningPage1, NextToken: aws.String("page2")}, nil
+			case in.DesiredStatus == types.DesiredStatusRunning && aws.ToString(in.NextToken) == "page2":
+				return &ecs.ListTasksOutput{TaskArns: runningPage2}, nil
+			case in.DesiredStatus == types.DesiredStatusStopped && in.NextToken == nil:
+				return &ecs.ListTasksOutput{TaskArns: stopped}, nil
+			}
+			t.Errorf("unexpected ListTasks input: %+v", in)
+			return &ecs.ListTasksOutput{}, nil
+		},
+		describeTasks: func(_ context.Context, in *ecs.DescribeTasksInput, _ ...func(*ecs.Options)) (*ecs.DescribeTasksOutput, error) {
+			if len(in.Tasks) > 100 {
+				t.Errorf("DescribeTasks called with %d tasks, max 100", len(in.Tasks))
+			}
+			if len(in.Include) != 1 || in.Include[0] != types.TaskFieldTags {
+				t.Errorf("Include = %v, want [TAGS]", in.Include)
+			}
+			batches = append(batches, len(in.Tasks))
+			out := &ecs.DescribeTasksOutput{}
+			for _, a := range in.Tasks {
+				i, _ := strconv.Atoi(a[len(a)-3:])
+				task := types.Task{TaskArn: aws.String(a), LastStatus: aws.String("RUNNING")}
+				if i == 140 {
+					// No env override: the ID comes from the burst-task-id tag.
+					task.Tags = []types.Tag{{Key: aws.String("burst-task-id"), Value: aws.String("task-0140")}}
+					task.LastStatus = aws.String("STOPPED")
+					task.StopCode = types.TaskStopCodeEssentialContainerExited
+					task.StoppedReason = aws.String("Essential container in task exited")
+					task.Containers = []types.Container{{
+						Name:     aws.String("worker"),
+						ExitCode: &exit137,
+						Reason:   aws.String("OutOfMemoryError: Container killed due to memory usage"),
+					}}
+				} else {
+					task.Overrides = &types.TaskOverride{ContainerOverrides: []types.ContainerOverride{{
+						Name: aws.String("worker"),
+						Environment: []types.KeyValuePair{
+							{Name: aws.String("BURST_FUNCTION_NAME"), Value: aws.String("f")},
+							{Name: aws.String("BURST_TASK_ID"), Value: aws.String(fmt.Sprintf("task-%04d", i))},
+						},
+					}}}
+					// The tag disagrees on purpose: the override wins.
+					task.Tags = []types.Tag{{Key: aws.String("burst-task-id"), Value: aws.String("from-tag")}}
+				}
+				out.Tasks = append(out.Tasks, task)
+			}
+			return out, nil
+		},
+	}, cluster: "burst-cluster"}
+
+	tasks, err := c.ListSessionTasks(context.Background(), sessionID)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(tasks) != 150 {
+		t.Fatalf("got %d tasks, want 150", len(tasks))
+	}
+	if want := []types.DesiredStatus{"RUNNING", "RUNNING", "STOPPED"}; fmt.Sprint(listed) != fmt.Sprint(want) {
+		t.Errorf("ListTasks desired statuses = %v, want %v", listed, want)
+	}
+	if fmt.Sprint(batches) != "[100 50]" {
+		t.Errorf("DescribeTasks batch sizes = %v, want [100 50]", batches)
+	}
+
+	byID := map[string]SessionTask{}
+	for _, st := range tasks {
+		byID[st.BurstTaskID] = st
+	}
+	if st := byID["task-0007"]; st.TaskARN != arn(7) || st.LastStatus != "RUNNING" {
+		t.Errorf("task-0007 = %+v", st)
+	}
+	st, ok := byID["task-0140"]
+	if !ok {
+		t.Fatal("task-0140 (ID from tag) missing")
+	}
+	if st.LastStatus != "STOPPED" || st.StopCode != "EssentialContainerExited" ||
+		st.StoppedReason != "Essential container in task exited" {
+		t.Errorf("task-0140 = %+v", st)
+	}
+	if len(st.Containers) != 1 || st.Containers[0].Name != "worker" ||
+		st.Containers[0].ExitCode == nil || *st.Containers[0].ExitCode != 137 ||
+		st.Containers[0].Reason != "OutOfMemoryError: Container killed due to memory usage" {
+		t.Errorf("task-0140 containers = %+v", st.Containers)
+	}
+	if _, ok := byID["from-tag"]; ok {
+		t.Error("BURST_TASK_ID override should take precedence over the burst-task-id tag")
+	}
+}
+
+func TestListSessionTasks_familyFallback(t *testing.T) {
+	const sessionID = "go-20261204-a3f7b2c1"
+	var families []string
+	c := &ECSClient{client: &mockECS{
+		listTasks: func(_ context.Context, in *ecs.ListTasksInput, _ ...func(*ecs.Options)) (*ecs.ListTasksOutput, error) {
+			if in.StartedBy != nil && in.DesiredStatus == types.DesiredStatusStopped {
+				return nil, &types.InvalidParameterException{Message: aws.String("startedBy must be the only filter")}
+			}
+			if in.Family != nil {
+				families = append(families, aws.ToString(in.Family))
+				return &ecs.ListTasksOutput{TaskArns: []string{"arn:stopped"}}, nil
+			}
+			return &ecs.ListTasksOutput{TaskArns: []string{"arn:running"}}, nil
+		},
+		describeTasks: func(_ context.Context, in *ecs.DescribeTasksInput, _ ...func(*ecs.Options)) (*ecs.DescribeTasksOutput, error) {
+			out := &ecs.DescribeTasksOutput{}
+			for _, a := range in.Tasks {
+				out.Tasks = append(out.Tasks, types.Task{TaskArn: aws.String(a)})
+			}
+			return out, nil
+		},
+	}, cluster: "burst-cluster"}
+
+	tasks, err := c.ListSessionTasks(context.Background(), sessionID)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(tasks) != 2 {
+		t.Fatalf("got %d tasks, want 2", len(tasks))
+	}
+	if len(families) != 1 || families[0] != "burst-"+sessionID {
+		t.Errorf("family fallback = %v, want [burst-%s]", families, sessionID)
+	}
+}
+
+func TestListSessionTasks_errors(t *testing.T) {
+	c := &ECSClient{client: &mockECS{
+		listTasks: func(_ context.Context, _ *ecs.ListTasksInput, _ ...func(*ecs.Options)) (*ecs.ListTasksOutput, error) {
+			return nil, errors.New("AccessDeniedException: not authorized to perform ecs:ListTasks")
+		},
+	}, cluster: "burst-cluster"}
+	if _, err := c.ListSessionTasks(context.Background(), "go-20261204-a3f7b2c1"); err == nil {
+		t.Error("expected ListTasks error to be returned")
+	}
+
+	c = &ECSClient{client: &mockECS{
+		listTasks: func(_ context.Context, _ *ecs.ListTasksInput, _ ...func(*ecs.Options)) (*ecs.ListTasksOutput, error) {
+			return &ecs.ListTasksOutput{TaskArns: []string{"arn:1"}}, nil
+		},
+		describeTasks: func(_ context.Context, _ *ecs.DescribeTasksInput, _ ...func(*ecs.Options)) (*ecs.DescribeTasksOutput, error) {
+			return nil, errors.New("AccessDeniedException: not authorized to perform ecs:DescribeTasks")
+		},
+	}, cluster: "burst-cluster"}
+	if _, err := c.ListSessionTasks(context.Background(), "go-20261204-a3f7b2c1"); err == nil {
+		t.Error("expected DescribeTasks error to be returned")
+	}
+}
+
+func TestListSessionTasks_none(t *testing.T) {
+	c := &ECSClient{client: &mockECS{
+		describeTasks: func(_ context.Context, _ *ecs.DescribeTasksInput, _ ...func(*ecs.Options)) (*ecs.DescribeTasksOutput, error) {
+			t.Fatal("DescribeTasks should not be called with no tasks")
+			return nil, nil
+		},
+	}, cluster: "burst-cluster"}
+	tasks, err := c.ListSessionTasks(context.Background(), "go-20261204-a3f7b2c1")
+	if err != nil || len(tasks) != 0 {
+		t.Fatalf("got %v, %v; want no tasks, no error", tasks, err)
 	}
 }

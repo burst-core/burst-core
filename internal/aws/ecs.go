@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
@@ -24,6 +25,7 @@ type ecsAPI interface {
 	RunTask(ctx context.Context, in *ecs.RunTaskInput, opts ...func(*ecs.Options)) (*ecs.RunTaskOutput, error)
 	StopTask(ctx context.Context, in *ecs.StopTaskInput, opts ...func(*ecs.Options)) (*ecs.StopTaskOutput, error)
 	DescribeTasks(ctx context.Context, in *ecs.DescribeTasksInput, opts ...func(*ecs.Options)) (*ecs.DescribeTasksOutput, error)
+	ListTasks(ctx context.Context, in *ecs.ListTasksInput, opts ...func(*ecs.Options)) (*ecs.ListTasksOutput, error)
 }
 
 // ECSClient wraps ECS operations used by burst-core.
@@ -187,7 +189,24 @@ type RunTaskOptions struct {
 	EnvVars               map[string]string
 	UseSpot               bool
 	ContainerEnvOverrides map[string]string // per-task env var overrides applied at RunTask time
+
+	// SessionID, if set, becomes the task's startedBy value and its
+	// burst-session-id tag, so ListSessionTasks can find the task later.
+	// startedBy allows letters, digits, '-', '_' and '/', up to 128
+	// characters; IDs from protocol.GenerateSessionID fit.
+	SessionID string
+	// TaskID, if set, becomes the task's burst-task-id tag (e.g. "task-0003").
+	TaskID string
 }
+
+// Tag keys RunTask applies alongside managed-by.
+const (
+	TagSessionID = "burst-session-id"
+	TagTaskID    = "burst-task-id"
+)
+
+// validStartedBy matches the values ECS accepts for RunTask's startedBy.
+var validStartedBy = regexp.MustCompile(`^[A-Za-z0-9_/-]{1,128}$`)
 
 // TaskStatus represents the status of a running ECS task.
 type TaskStatus struct {
@@ -290,6 +309,17 @@ func (c *ECSClient) RunTask(ctx context.Context, opts RunTaskOptions) (string, e
 		},
 	}
 
+	if opts.SessionID != "" {
+		if !validStartedBy.MatchString(opts.SessionID) {
+			return "", fmt.Errorf("session ID %q is not a valid ECS startedBy value (letters, digits, '-', '_', '/'; at most 128 characters)", opts.SessionID)
+		}
+		in.StartedBy = aws.String(opts.SessionID)
+		in.Tags = append(in.Tags, types.Tag{Key: aws.String(TagSessionID), Value: aws.String(opts.SessionID)})
+	}
+	if opts.TaskID != "" {
+		in.Tags = append(in.Tags, types.Tag{Key: aws.String(TagTaskID), Value: aws.String(opts.TaskID)})
+	}
+
 	if opts.UseSpot {
 		in.CapacityProviderStrategy = capacityStrategy
 	} else {
@@ -370,6 +400,128 @@ func (c *ECSClient) DescribeTasks(ctx context.Context, taskARNs []string) ([]Tas
 		statuses = append(statuses, ts)
 	}
 	return statuses, nil
+}
+
+// SessionTask is ECS's view of one task launched for a burst session.
+type SessionTask struct {
+	TaskARN string
+	// BurstTaskID is the task's BURST_TASK_ID (e.g. "task-0003"), taken from
+	// the container environment overrides, or else from the burst-task-id tag.
+	// It is empty if the task carries neither.
+	BurstTaskID   string
+	LastStatus    string // PROVISIONING|PENDING|ACTIVATING|RUNNING|DEACTIVATING|STOPPING|DEPROVISIONING|STOPPED
+	StopCode      string // e.g. EssentialContainerExited, TaskFailedToStart, SpotInterruption
+	StoppedReason string
+	Containers    []ContainerState
+}
+
+// ContainerState is one container's exit state within a SessionTask.
+type ContainerState struct {
+	Name     string
+	ExitCode *int32 // nil if the container never ran or has not exited
+	Reason   string // e.g. "OutOfMemoryError: Container killed due to memory usage"
+}
+
+// ListSessionTasks returns the tasks in the burst cluster that were started for
+// sessionID (see RunTaskOptions.SessionID), with desired status RUNNING or
+// STOPPED.
+//
+// ECS keeps stopped tasks visible for only about an hour, so a task that
+// stopped longer ago than that is not returned.
+//
+// Tasks are found with ListTasks filtered by startedBy. If ECS rejects
+// startedBy combined with desiredStatus, the lookup falls back to the task
+// definition family "burst-{sessionID}", which aji registers once per session.
+func (c *ECSClient) ListSessionTasks(ctx context.Context, sessionID string) ([]SessionTask, error) {
+	var arns []string
+	seen := map[string]bool{}
+	for _, desired := range []types.DesiredStatus{types.DesiredStatusRunning, types.DesiredStatusStopped} {
+		got, err := c.listTaskARNs(ctx, &ecs.ListTasksInput{StartedBy: aws.String(sessionID), DesiredStatus: desired})
+		var invalid *types.InvalidParameterException
+		if errors.As(err, &invalid) {
+			got, err = c.listTaskARNs(ctx, &ecs.ListTasksInput{Family: aws.String("burst-" + sessionID), DesiredStatus: desired})
+		}
+		if err != nil {
+			return nil, fmt.Errorf("listing %s tasks for session %q: %w", desired, sessionID, err)
+		}
+		// A task can move from RUNNING to STOPPED between the two calls.
+		for _, arn := range got {
+			if !seen[arn] {
+				seen[arn] = true
+				arns = append(arns, arn)
+			}
+		}
+	}
+
+	const describeBatch = 100 // DescribeTasks accepts at most 100 tasks
+	tasks := make([]SessionTask, 0, len(arns))
+	for i := 0; i < len(arns); i += describeBatch {
+		end := min(i+describeBatch, len(arns))
+		out, err := c.client.DescribeTasks(ctx, &ecs.DescribeTasksInput{
+			Cluster: aws.String(c.cluster),
+			Tasks:   arns[i:end],
+			Include: []types.TaskField{types.TaskFieldTags},
+		})
+		if err != nil {
+			return nil, fmt.Errorf("describing tasks for session %q: %w", sessionID, err)
+		}
+		// out.Failures holds tasks that disappeared between ListTasks and
+		// DescribeTasks; there is nothing to report about those.
+		for _, t := range out.Tasks {
+			tasks = append(tasks, sessionTaskFrom(t))
+		}
+	}
+	return tasks, nil
+}
+
+// listTaskARNs pages through ListTasks in the burst cluster.
+func (c *ECSClient) listTaskARNs(ctx context.Context, in *ecs.ListTasksInput) ([]string, error) {
+	in.Cluster = aws.String(c.cluster)
+	var arns []string
+	for {
+		out, err := c.client.ListTasks(ctx, in)
+		if err != nil {
+			return nil, err
+		}
+		arns = append(arns, out.TaskArns...)
+		if aws.ToString(out.NextToken) == "" {
+			return arns, nil
+		}
+		in.NextToken = out.NextToken
+	}
+}
+
+func sessionTaskFrom(t types.Task) SessionTask {
+	st := SessionTask{
+		TaskARN:       aws.ToString(t.TaskArn),
+		LastStatus:    aws.ToString(t.LastStatus),
+		StopCode:      string(t.StopCode),
+		StoppedReason: aws.ToString(t.StoppedReason),
+	}
+	if t.Overrides != nil {
+		for _, co := range t.Overrides.ContainerOverrides {
+			for _, kv := range co.Environment {
+				if aws.ToString(kv.Name) == "BURST_TASK_ID" {
+					st.BurstTaskID = aws.ToString(kv.Value)
+				}
+			}
+		}
+	}
+	if st.BurstTaskID == "" {
+		for _, tag := range t.Tags {
+			if aws.ToString(tag.Key) == TagTaskID {
+				st.BurstTaskID = aws.ToString(tag.Value)
+			}
+		}
+	}
+	for _, ctr := range t.Containers {
+		st.Containers = append(st.Containers, ContainerState{
+			Name:     aws.ToString(ctr.Name),
+			ExitCode: ctr.ExitCode,
+			Reason:   aws.ToString(ctr.Reason),
+		})
+	}
+	return st
 }
 
 // DeregisterTaskDefinition deregisters an ECS task definition.
