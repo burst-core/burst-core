@@ -3,6 +3,7 @@ package aws
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -153,5 +154,138 @@ func TestCreateTaskRole_alreadyExists(t *testing.T) {
 	}
 	if got != arn {
 		t.Errorf("got %q, want %q", got, arn)
+	}
+}
+
+// recordPolicies returns a PutRolePolicy fake that records each call by
+// "role/policy" name.
+func recordPolicies(got map[string]string) func(context.Context, *iam.PutRolePolicyInput, ...func(*iam.Options)) (*iam.PutRolePolicyOutput, error) {
+	return func(_ context.Context, in *iam.PutRolePolicyInput, _ ...func(*iam.Options)) (*iam.PutRolePolicyOutput, error) {
+		got[aws.ToString(in.RoleName)+"/"+aws.ToString(in.PolicyName)] = aws.ToString(in.PolicyDocument)
+		return &iam.PutRolePolicyOutput{}, nil
+	}
+}
+
+// existingRole fakes GetRole for a role that already exists.
+func existingRole(arn string) func(context.Context, *iam.GetRoleInput, ...func(*iam.Options)) (*iam.GetRoleOutput, error) {
+	return func(_ context.Context, _ *iam.GetRoleInput, _ ...func(*iam.Options)) (*iam.GetRoleOutput, error) {
+		return &iam.GetRoleOutput{Role: &types.Role{Arn: aws.String(arn)}}, nil
+	}
+}
+
+// Re-running setup with a different bucket must re-scope the task role's S3
+// policy, even though the role already exists.
+func TestCreateTaskRole_alreadyExistsPutsS3Policy(t *testing.T) {
+	policies := map[string]string{}
+	c := &IAMClient{client: &mockIAM{
+		getRoleFn: existingRole("arn:aws:iam::123:role/burst-task-role"),
+		createRoleFn: func(_ context.Context, _ *iam.CreateRoleInput, _ ...func(*iam.Options)) (*iam.CreateRoleOutput, error) {
+			t.Fatal("CreateRole should not be called")
+			return nil, nil
+		},
+		putRolePolicyFn: recordPolicies(policies),
+	}, accountID: "123", region: "us-east-1"}
+
+	if _, err := c.CreateTaskRole(context.Background(), "burst-123-us-east-1"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	doc, ok := policies["burst-task-role/burst-s3-access"]
+	if !ok {
+		t.Fatalf("burst-s3-access not put on the existing role; got %v", policies)
+	}
+	for _, want := range []string{`arn:aws:s3:::burst-123-us-east-1"`, `arn:aws:s3:::burst-123-us-east-1/*"`} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("policy %s does not contain %s", doc, want)
+		}
+	}
+}
+
+func TestCreateTaskRole_newPutsS3Policy(t *testing.T) {
+	policies := map[string]string{}
+	c := &IAMClient{client: &mockIAM{
+		getRoleFn: func(_ context.Context, _ *iam.GetRoleInput, _ ...func(*iam.Options)) (*iam.GetRoleOutput, error) {
+			return nil, &types.NoSuchEntityException{}
+		},
+		createRoleFn: func(_ context.Context, _ *iam.CreateRoleInput, _ ...func(*iam.Options)) (*iam.CreateRoleOutput, error) {
+			return &iam.CreateRoleOutput{Role: &types.Role{Arn: aws.String("arn:aws:iam::123:role/burst-task-role")}}, nil
+		},
+		putRolePolicyFn: recordPolicies(policies),
+	}, accountID: "123", region: "us-east-1"}
+
+	if _, err := c.CreateTaskRole(context.Background(), "my-bucket"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if doc := policies["burst-task-role/burst-s3-access"]; !strings.Contains(doc, "arn:aws:s3:::my-bucket") {
+		t.Errorf("burst-s3-access policy = %q, want it scoped to my-bucket", doc)
+	}
+}
+
+func TestCreateTaskRole_putPolicyFails(t *testing.T) {
+	c := &IAMClient{client: &mockIAM{
+		getRoleFn: existingRole("arn:aws:iam::123:role/burst-task-role"),
+		putRolePolicyFn: func(_ context.Context, _ *iam.PutRolePolicyInput, _ ...func(*iam.Options)) (*iam.PutRolePolicyOutput, error) {
+			return nil, errors.New("AccessDenied")
+		},
+	}, accountID: "123", region: "us-east-1"}
+
+	_, err := c.CreateTaskRole(context.Background(), "my-bucket")
+	var setupErr *protocol.BurstSetupError
+	if !errors.As(err, &setupErr) {
+		t.Errorf("expected BurstSetupError, got %T: %v", err, err)
+	}
+}
+
+func TestCreateExecutionRole_alreadyExistsPutsECRPolicy(t *testing.T) {
+	policies := map[string]string{}
+	c := &IAMClient{client: &mockIAM{
+		getRoleFn: existingRole("arn:aws:iam::123:role/burst-execution-role"),
+		createRoleFn: func(_ context.Context, _ *iam.CreateRoleInput, _ ...func(*iam.Options)) (*iam.CreateRoleOutput, error) {
+			t.Fatal("CreateRole should not be called")
+			return nil, nil
+		},
+		attachRolePolicyFn: func(_ context.Context, _ *iam.AttachRolePolicyInput, _ ...func(*iam.Options)) (*iam.AttachRolePolicyOutput, error) {
+			t.Fatal("AttachRolePolicy should only be called when the role is created")
+			return nil, nil
+		},
+		putRolePolicyFn: recordPolicies(policies),
+	}, accountID: "123", region: "us-west-2"}
+
+	if _, err := c.CreateExecutionRole(context.Background()); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	doc, ok := policies["burst-execution-role/burst-ecr-pull"]
+	if !ok {
+		t.Fatalf("burst-ecr-pull not put on the existing role; got %v", policies)
+	}
+	if want := "arn:aws:ecr:us-west-2:123:repository/burst-workers-*"; !strings.Contains(doc, want) {
+		t.Errorf("policy %s does not contain %s", doc, want)
+	}
+}
+
+func TestCreateExecutionRole_newAttachesAndPuts(t *testing.T) {
+	policies := map[string]string{}
+	var attached string
+	c := &IAMClient{client: &mockIAM{
+		getRoleFn: func(_ context.Context, _ *iam.GetRoleInput, _ ...func(*iam.Options)) (*iam.GetRoleOutput, error) {
+			return nil, &types.NoSuchEntityException{}
+		},
+		createRoleFn: func(_ context.Context, _ *iam.CreateRoleInput, _ ...func(*iam.Options)) (*iam.CreateRoleOutput, error) {
+			return &iam.CreateRoleOutput{Role: &types.Role{Arn: aws.String("arn:aws:iam::123:role/burst-execution-role")}}, nil
+		},
+		attachRolePolicyFn: func(_ context.Context, in *iam.AttachRolePolicyInput, _ ...func(*iam.Options)) (*iam.AttachRolePolicyOutput, error) {
+			attached = aws.ToString(in.PolicyArn)
+			return &iam.AttachRolePolicyOutput{}, nil
+		},
+		putRolePolicyFn: recordPolicies(policies),
+	}, accountID: "123", region: "us-east-1"}
+
+	if _, err := c.CreateExecutionRole(context.Background()); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.HasSuffix(attached, "/AmazonECSTaskExecutionRolePolicy") {
+		t.Errorf("attached policy = %q, want AmazonECSTaskExecutionRolePolicy", attached)
+	}
+	if _, ok := policies["burst-execution-role/burst-ecr-pull"]; !ok {
+		t.Errorf("burst-ecr-pull not put on the new role; got %v", policies)
 	}
 }
