@@ -1,6 +1,13 @@
 package aji
 
-import "github.com/scttfrdmn/burst-core/pkg/protocol"
+import (
+	"errors"
+
+	"github.com/scttfrdmn/burst-core/pkg/protocol"
+)
+
+// errNothingToSubmit is returned by Submit when items is empty.
+var errNothingToSubmit = errors.New("aji: Submit called with no items; there is nothing to submit")
 
 // aji error types are type aliases for the canonical protocol error types.
 // Users can use errors.As(err, &aji.BurstPartialError{}) without importing protocol.
@@ -12,8 +19,10 @@ type (
 	// where tasks succeeded.
 	BurstPartialError = protocol.BurstPartialError
 
-	// BurstQuotaError is returned when an AWS quota prevents launching all requested workers.
-	// The job continues with ActualWorkers instead.
+	// BurstQuotaError is returned by Map and MapTolerant when the Fargate vCPU quota
+	// fits none of the requested workers (ActualWorkers is 0). Nothing is provisioned.
+	// When the quota fits some of them, aji prints a warning and runs with fewer
+	// workers instead of returning an error.
 	BurstQuotaError = protocol.BurstQuotaError
 
 	// BurstCostLimitError is returned when the estimated job cost exceeds MaxCostPerJob.

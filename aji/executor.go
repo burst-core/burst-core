@@ -58,6 +58,15 @@ func chunkItems[T any](items []T, n int) [][]T {
 	return chunks
 }
 
+// avgChunkSize returns the average number of items per chunk, or 0 when
+// there are no chunks.
+func avgChunkSize(items, chunks int) int {
+	if chunks <= 0 {
+		return 0
+	}
+	return items / chunks
+}
+
 // chunkSizes returns the item count of each chunk.
 func chunkSizes[T any](chunks [][]T) []int {
 	sizes := make([]int, len(chunks))

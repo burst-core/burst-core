@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Worker tasks are launched with `startedBy` set to the session ID and tagged `burst-session-id` and `burst-task-id`, so they can be identified in the ECS console and CLI.
   - **Callers now need `ecs:ListTasks` and `ecs:DescribeTasks`.** Without them aji prints one warning and waits on the status files and the timeout.
 - aji: a task that failed as a whole (status `failed`, `.error`, no `.result`) no longer turns `Map` into an opaque download error or makes `MapTolerant` return nothing ([#40](https://github.com/scttfrdmn/burst-core/issues/40)). Each of its items gets the task's error at its original position: `Map` and `Collect` return `BurstPartialError` (also when every item failed) and `MapTolerant` returns per-item `Result.Err`
+- aji: `Map` and `MapTolerant` no longer panic with an integer divide by zero ([#41](https://github.com/scttfrdmn/burst-core/issues/41)):
+  - Empty `items` return an empty slice (`[]U{}` or `[]Result[U]{}`) and a nil error without reading the config or calling AWS. `Submit` with no items returns an error saying there is nothing to submit.
+  - If the Fargate vCPU quota is below one worker's CPU, `Map` and `MapTolerant` return `BurstQuotaError` (`ActualWorkers` 0, with the quota's name and code) before provisioning anything. A quota that fits some of the workers still prints a warning and runs with fewer.
+  - `Map`, `MapTolerant` and `Submit` return an error unless workers, CPU and memory are greater than 0 once options and `~/.burst/config.json` are merged
 
 ### Removed
 - `SPEC.md` (pre-implementation spec, out of date), `REFACTOR.md` (a plan for staRburst) and a stray `mnt/` spec dump

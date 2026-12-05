@@ -101,10 +101,16 @@ func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn fun
 	if err != nil {
 		return "", err
 	}
+	if len(items) == 0 {
+		return "", errNothingToSubmit
+	}
 	s.fnName = fnName
 
 	cfg, err := applyConfig(&s.opts)
 	if err != nil {
+		return "", err
+	}
+	if err := validateResources(&s.opts); err != nil {
 		return "", err
 	}
 
