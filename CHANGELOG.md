@@ -27,6 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `burst-core setup` fails with a `BurstSetupError` that suggests `--bucket <unique-name>` when the bucket name belongs to another AWS account: `BucketAlreadyExists` from `CreateBucket` is handled, and an existing bucket, including one reused from config, is checked with `HeadBucket` and `ExpectedBucketOwner` before setup uses it. `teardown` makes the same check before it empties a bucket.
 - Re-running `burst-core setup` with a different bucket left `burst-task-role`'s inline S3 policy scoped to the old bucket, so workers got AccessDenied. Setup now puts the inline policies (`burst-s3-access`, `burst-ecr-pull`) on every run, whether or not the roles already exist.
 - S3 403 detection checks the HTTP status code rather than looking for "403" in the error text, which request IDs and account-ID bucket names can contain
+- aji `Map`, `MapTolerant` and `Collect` no longer poll forever when a worker dies ([#39](https://github.com/scttfrdmn/burst-core/issues/39)):
+  - `WithTimeout` now applies to `Map` and `MapTolerant`, and to `Collect` on a session created with it; when it expires they return `BurstTimeoutError`. There is still no default timeout.
+  - A panic in a registered function fails only that item, with the error `panic: <value>`; the stack trace goes to stderr (CloudWatch Logs). A panic elsewhere in the worker marks the task `failed`.
+  - Every worker failure after the task is marked `running` now writes `.error` and status `failed`, including result serialization, result upload and final status write failures.
+  - Every 15 seconds the client asks ECS about tasks that have not finished. A worker whose ECS task stopped without a terminal status (OOM kill, image pull failure, crash, Spot interruption) gets `.error` (e.g. `ECS task stopped: OutOfMemoryError: Container killed due to memory usage (exit 137)`) and status `failed` written on its behalf, so `Status()`, the CLI and `Collect` agree. ECS keeps stopped tasks visible for about an hour; a `Collect` later than that falls back to the timeout.
+  - Worker tasks are launched with `startedBy` set to the session ID and tagged `burst-session-id` and `burst-task-id`.
+  - **Callers now need `ecs:ListTasks` and `ecs:DescribeTasks`.** Without them aji prints one warning and waits on the status files and the timeout.
+- aji: a task that failed as a whole (status `failed`, `.error`, no `.result`) no longer turns `Map` into an opaque download error or makes `MapTolerant` return nothing ([#40](https://github.com/scttfrdmn/burst-core/issues/40)). Each of its items gets the task's error at its original position: `Map` and `Collect` return `BurstPartialError` (also when every item failed) and `MapTolerant` returns per-item `Result.Err`
 
 ### Removed
 - `SPEC.md` (pre-implementation spec, out of date), `REFACTOR.md` (a plan for staRburst) and a stray `mnt/` spec dump
