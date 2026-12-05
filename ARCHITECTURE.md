@@ -45,8 +45,18 @@ transparently offloading work to AWS ECS workers.
 All resources are created by `burst-core setup` and shared across all language libraries
 in the same AWS account/region.
 
+**S3 bucket name.** `{bucket}`, here and in every `s3://{bucket}/...` path below, is the
+`s3_bucket` value in `~/.burst/config.json` (and `BURST_S3_BUCKET` inside workers).
+`burst-core setup` picks it and writes it there: `--bucket` if given, otherwise the
+`s3_bucket` of an existing config for the same region, otherwise the default
+`burst-{account}-{region}` (e.g. `burst-123456789012-us-east-1`). S3 bucket names are
+global across all AWS accounts, so the default includes the account ID. Clients must
+always use `s3_bucket` from config and must never derive the bucket name from the
+account or region: older installs keep names like `burst-{region}`, and users can
+choose any name with `--bucket`.
+
 ```
-burst-{region}/                          # S3 bucket (e.g. burst-us-east-1)
+{bucket}/                                # S3 bucket: s3_bucket from ~/.burst/config.json
 ├── sessions/
 │   └── {session-id}/
 │       ├── manifest.json                # Session metadata
@@ -104,7 +114,7 @@ Capture the caller's installed packages/dependencies and produce a deterministic
 
 If ECR already has an image tagged with the env hash, skip build. Otherwise:
 
-1. Write `Dockerfile` to `s3://burst-{region}/images/{env-hash}/Dockerfile`
+1. Write `Dockerfile` to `s3://{bucket}/images/{env-hash}/Dockerfile`
 2. Build image locally using Docker daemon
 3. Tag as `{account}.dkr.ecr.{region}.amazonaws.com/burst-workers-{lang}:{env-hash}`
 4. Push to ECR
@@ -122,7 +132,7 @@ TypeScript and Go use lighter base images:
 ### Step 3 — Session Initialization
 
 1. Generate `session-id`: `{lang}-{timestamp}-{random-8}` e.g. `py-20260315-a3f7b2c1`
-2. Write `s3://burst-{region}/sessions/{session-id}/manifest.json`:
+2. Write `s3://{bucket}/sessions/{session-id}/manifest.json`:
 
 ```json
 {
@@ -152,7 +162,7 @@ Split input data into `chunk_count` chunks where `chunk_count == workers_actual`
 - Each chunk produces one task file
 - Task files are written to S3 before any workers launch
 
-Task file naming: `s3://burst-{region}/sessions/{session-id}/tasks/{task-id}.task`
+Task file naming: `s3://{bucket}/sessions/{session-id}/tasks/{task-id}.task`
 where `task-id` is zero-padded: `task-0000`, `task-0001`, etc.
 
 ### Step 5 — Worker Launch
@@ -174,7 +184,7 @@ Register an ECS task definition for this session:
     "environment": [
       {"name": "BURST_SESSION_ID", "value": "{session-id}"},
       {"name": "BURST_TASK_ID", "value": "{task-id}"},
-      {"name": "BURST_S3_BUCKET", "value": "burst-{region}"},
+      {"name": "BURST_S3_BUCKET", "value": "{bucket}"},
       {"name": "BURST_REGION", "value": "{region}"},
       {"name": "BURST_LANG", "value": "{lang}"}
     ]
@@ -190,12 +200,12 @@ launch up to quota, wait for completion, launch next wave.
 Each worker:
 
 1. Reads env vars to determine session ID and task ID
-2. Downloads `s3://burst-{region}/sessions/{session-id}/tasks/{task-id}.task`
+2. Downloads `s3://{bucket}/sessions/{session-id}/tasks/{task-id}.task`
 3. Deserializes task data using language-native format
 4. Writes `{task-id}.status` = `"running"`
 5. Executes the function on the chunk items
 6. Serializes results
-7. Writes `s3://burst-{region}/sessions/{session-id}/tasks/{task-id}.result`
+7. Writes `s3://{bucket}/sessions/{session-id}/tasks/{task-id}.result`
 8. Writes `{task-id}.status` = `"done"` (or `"failed"` with error payload)
 
 Workers are stateless. They do not communicate with each other.
@@ -333,7 +343,7 @@ All libraries read from the same config file: `~/.burst/config.json`
 ```json
 {
   "region": "us-east-1",
-  "s3_bucket": "burst-us-east-1",
+  "s3_bucket": "burst-{account}-us-east-1",
   "ecs_cluster": "burst-cluster",
   "ecr_base_uri": "{account}.dkr.ecr.{region}.amazonaws.com",
   "execution_role_arn": "arn:aws:iam::{account}:role/burst-execution-role",
@@ -349,6 +359,9 @@ All libraries read from the same config file: `~/.burst/config.json`
 ```
 
 All per-call options override config file values. Config file values override defaults.
+
+`s3_bucket` is the `{bucket}` in every S3 path in this document. Read it from the config
+file; never derive it from the account or region (see AWS Resource Layout).
 
 ---
 
@@ -370,7 +383,7 @@ The language prefix allows session IDs to be unambiguous across libraries.
 ## S3 Key Schema (Canonical)
 
 ```
-burst-{region}/
+{bucket}/
   sessions/
     {session-id}/
       manifest.json
