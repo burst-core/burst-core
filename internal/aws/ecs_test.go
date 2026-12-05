@@ -294,11 +294,16 @@ func TestListSessionTasks(t *testing.T) {
 			if aws.ToString(in.Cluster) != "burst-cluster" {
 				t.Errorf("Cluster = %q", aws.ToString(in.Cluster))
 			}
-			if aws.ToString(in.StartedBy) != sessionID {
-				t.Errorf("StartedBy = %q, want %q", aws.ToString(in.StartedBy), sessionID)
+			// The family filter combines with desiredStatus; startedBy must be
+			// the only filter, so it is not used.
+			if aws.ToString(in.Family) != "burst-"+sessionID {
+				t.Errorf("Family = %q, want %q", aws.ToString(in.Family), "burst-"+sessionID)
 			}
-			if in.Family != nil {
-				t.Errorf("Family = %q, want unset", aws.ToString(in.Family))
+			if in.StartedBy != nil {
+				t.Errorf("StartedBy = %q, want unset", aws.ToString(in.StartedBy))
+			}
+			if in.DesiredStatus == "" {
+				t.Error("DesiredStatus unset")
 			}
 			listed = append(listed, in.DesiredStatus)
 			switch {
@@ -391,19 +396,16 @@ func TestListSessionTasks(t *testing.T) {
 	}
 }
 
-func TestListSessionTasks_familyFallback(t *testing.T) {
+func TestListSessionTasks_familyAndDesiredStatusQueries(t *testing.T) {
+	// Exactly two queries, family + RUNNING then family + STOPPED, and never
+	// startedBy, which ECS documents as usable only as the sole filter.
 	const sessionID = "go-20261204-a3f7b2c1"
-	var families []string
+	var queries []string
 	c := &ECSClient{client: &mockECS{
 		listTasks: func(_ context.Context, in *ecs.ListTasksInput, _ ...func(*ecs.Options)) (*ecs.ListTasksOutput, error) {
-			if in.StartedBy != nil && in.DesiredStatus == types.DesiredStatusStopped {
-				return nil, &types.InvalidParameterException{Message: aws.String("startedBy must be the only filter")}
-			}
-			if in.Family != nil {
-				families = append(families, aws.ToString(in.Family))
-				return &ecs.ListTasksOutput{TaskArns: []string{"arn:stopped"}}, nil
-			}
-			return &ecs.ListTasksOutput{TaskArns: []string{"arn:running"}}, nil
+			queries = append(queries, fmt.Sprintf("cluster=%s family=%s desired=%s startedBy=%s",
+				aws.ToString(in.Cluster), aws.ToString(in.Family), in.DesiredStatus, aws.ToString(in.StartedBy)))
+			return &ecs.ListTasksOutput{TaskArns: []string{"arn:" + string(in.DesiredStatus)}}, nil
 		},
 		describeTasks: func(_ context.Context, in *ecs.DescribeTasksInput, _ ...func(*ecs.Options)) (*ecs.DescribeTasksOutput, error) {
 			out := &ecs.DescribeTasksOutput{}
@@ -421,8 +423,18 @@ func TestListSessionTasks_familyFallback(t *testing.T) {
 	if len(tasks) != 2 {
 		t.Fatalf("got %d tasks, want 2", len(tasks))
 	}
-	if len(families) != 1 || families[0] != "burst-"+sessionID {
-		t.Errorf("family fallback = %v, want [burst-%s]", families, sessionID)
+	want := []string{
+		"cluster=burst-cluster family=burst-" + sessionID + " desired=RUNNING startedBy=",
+		"cluster=burst-cluster family=burst-" + sessionID + " desired=STOPPED startedBy=",
+	}
+	if fmt.Sprint(queries) != fmt.Sprint(want) {
+		t.Errorf("ListTasks queries:\n got %q\nwant %q", queries, want)
+	}
+}
+
+func TestSessionTaskFamily(t *testing.T) {
+	if got := SessionTaskFamily("go-20261204-a3f7b2c1"); got != "burst-go-20261204-a3f7b2c1" {
+		t.Errorf("SessionTaskFamily = %q", got)
 	}
 }
 

@@ -228,9 +228,11 @@ func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn fun
 //
 // Like Map, Collect returns BurstPartialError if any item failed, including
 // when every item did, and marks tasks whose ECS task stopped without a result
-// as failed. ECS keeps stopped tasks visible for only about an hour, so when
-// collecting long after a worker died, Collect cannot detect it and waits
-// until ctx is done or the session's WithTimeout expires (BurstTimeoutError).
+// as failed. ECS keeps stopped tasks visible for only about an hour, and they
+// are found by the session's task definition family. When collecting long
+// after a worker died, or after the task definition was deregistered, Collect
+// cannot detect it and waits until ctx is done or the session's WithTimeout
+// expires (BurstTimeoutError).
 //
 // Go's type system does not allow generic methods, so this is a package-level function.
 func Collect[U any](ctx context.Context, s *DetachedSession) ([]U, error) {

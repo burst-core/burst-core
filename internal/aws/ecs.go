@@ -191,9 +191,9 @@ type RunTaskOptions struct {
 	ContainerEnvOverrides map[string]string // per-task env var overrides applied at RunTask time
 
 	// SessionID, if set, becomes the task's startedBy value and its
-	// burst-session-id tag, so ListSessionTasks can find the task later.
-	// startedBy allows letters, digits, '-', '_' and '/', up to 128
-	// characters; IDs from protocol.GenerateSessionID fit.
+	// burst-session-id tag, metadata that identifies the session in the ECS
+	// console and CLI. startedBy allows letters, digits, '-', '_' and '/', up
+	// to 128 characters; IDs from protocol.GenerateSessionID fit.
 	SessionID string
 	// TaskID, if set, becomes the task's burst-task-id tag (e.g. "task-0003").
 	TaskID string
@@ -422,25 +422,32 @@ type ContainerState struct {
 	Reason   string // e.g. "OutOfMemoryError: Container killed due to memory usage"
 }
 
-// ListSessionTasks returns the tasks in the burst cluster that were started for
-// sessionID (see RunTaskOptions.SessionID), with desired status RUNNING or
-// STOPPED.
+// SessionTaskFamily is the ECS task definition family registered for a
+// session; each session registers its own.
+func SessionTaskFamily(sessionID string) string { return "burst-" + sessionID }
+
+// ListSessionTasks returns the tasks in the burst cluster that belong to
+// sessionID, with desired status RUNNING or STOPPED.
+//
+// Tasks are found with ListTasks filtered by the session's task definition
+// family (SessionTaskFamily) and desiredStatus, a combination the ECS API
+// documents as valid. (startedBy, which RunTask also sets, is documented as
+// usable only as the sole filter, which would hide stopped tasks.)
 //
 // ECS keeps stopped tasks visible for only about an hour, so a task that
-// stopped longer ago than that is not returned.
-//
-// Tasks are found with ListTasks filtered by startedBy. If ECS rejects
-// startedBy combined with desiredStatus, the lookup falls back to the task
-// definition family "burst-{sessionID}", which aji registers once per session.
+// stopped longer ago than that is not returned. The family must also still be
+// registered while polling. Map deregisters it only after collecting
+// results. Collect on a session whose task definition was already deregistered
+// may find nothing, and waiting then falls back to the timeout, as it does
+// for tasks that stopped more than an hour ago.
 func (c *ECSClient) ListSessionTasks(ctx context.Context, sessionID string) ([]SessionTask, error) {
 	var arns []string
 	seen := map[string]bool{}
 	for _, desired := range []types.DesiredStatus{types.DesiredStatusRunning, types.DesiredStatusStopped} {
-		got, err := c.listTaskARNs(ctx, &ecs.ListTasksInput{StartedBy: aws.String(sessionID), DesiredStatus: desired})
-		var invalid *types.InvalidParameterException
-		if errors.As(err, &invalid) {
-			got, err = c.listTaskARNs(ctx, &ecs.ListTasksInput{Family: aws.String("burst-" + sessionID), DesiredStatus: desired})
-		}
+		got, err := c.listTaskARNs(ctx, &ecs.ListTasksInput{
+			Family:        aws.String(SessionTaskFamily(sessionID)),
+			DesiredStatus: desired,
+		})
 		if err != nil {
 			return nil, fmt.Errorf("listing %s tasks for session %q: %w", desired, sessionID, err)
 		}

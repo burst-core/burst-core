@@ -133,7 +133,8 @@ type launchOpts struct {
 // Wave size is determined by the Fargate vCPU quota divided by per-task CPU.
 // Each wave waits for completion before the next wave is launched.
 func launchWorkers(ctx context.Context, opts launchOpts) error {
-	family := "burst-" + opts.sessionID
+	// One family per session; ListSessionTasks finds the session's tasks by it.
+	family := internalaws.SessionTaskFamily(opts.sessionID)
 	staticEnv := map[string]string{
 		"BURST_SESSION_ID": opts.sessionID,
 		"BURST_S3_BUCKET":  opts.bucket,
@@ -222,9 +223,11 @@ func isTerminalStatus(s string) bool {
 // writes the task's .error and status "failed" on the worker's behalf, so Map,
 // Collect, DetachedSession.Status and the CLI all see the same state.
 //
-// ECS keeps stopped tasks visible for only about an hour. A worker that died
-// longer ago than that cannot be detected, and waiting falls back to the
-// context deadline.
+// ECS keeps stopped tasks visible for only about an hour, and they are found
+// by the session's task definition family (see ListSessionTasks). A worker
+// that died longer ago than that, or whose task definition was already
+// deregistered, cannot be detected, and waiting falls back to the context
+// deadline.
 type taskWatcher struct {
 	sessionTasks
 	pollEvery     time.Duration
