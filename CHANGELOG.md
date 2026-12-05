@@ -18,10 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - golangci-lint config migrated to the v2 format; the Lint workflow uses golangci-lint-action v9 with golangci-lint pinned to v2.15.0
 - goreleaser config: deprecated `archives.builds` and `format_overrides.format` replaced by `ids` and `formats`; the `go mod tidy` before-hook is now `go mod tidy -diff`, which fails the release instead of rewriting go.mod/go.sum
 - Workflows use the Node 24 majors of `actions/checkout`, `actions/setup-go` and `goreleaser/goreleaser-action`; goreleaser is pinned to `~> v2`
+- `burst-core setup`: the default S3 bucket is now `burst-{account}-{region}` (e.g. `burst-123456789012-us-east-1`). The old default, `burst-{region}`, could be owned by only one AWS account in the world, so setup failed for everyone else unless they passed `--bucket`. Setup and teardown pick the bucket in this order: `--bucket`; the `s3_bucket` of an existing `~/.burst/config.json` for the same region (setup prints when it reuses it); the new default. **Migration:** existing setups keep their bucket through the config, new setups get the new name, and `--bucket` still overrides both. The language libraries read `s3_bucket` from the config, so they need no change.
+- ARCHITECTURE.md: S3 paths are written `s3://{bucket}/...`, where `{bucket}` is the config's `s3_bucket`; clients must read it from the config and never derive it from the account or region
 
 ### Fixed
 - aji's `version` constant, written to session manifests as the library version, is now 0.4.1 to match the latest tag; it had stayed at 0.1.0
 - All golangci-lint v2 findings (gofmt, noctx, staticcheck QF1003/ST1005, unused)
+- `burst-core setup` fails with a `BurstSetupError` that suggests `--bucket <unique-name>` when the bucket name belongs to another AWS account: `BucketAlreadyExists` from `CreateBucket` is handled, and an existing bucket, including one reused from config, is checked with `HeadBucket` and `ExpectedBucketOwner` before setup uses it. `teardown` makes the same check before it empties a bucket.
+- Re-running `burst-core setup` with a different bucket left `burst-task-role`'s inline S3 policy scoped to the old bucket, so workers got AccessDenied. Setup now puts the inline policies (`burst-s3-access`, `burst-ecr-pull`) on every run, whether or not the roles already exist.
+- S3 403 detection checks the HTTP status code rather than looking for "403" in the error text, which request IDs and account-ID bucket names can contain
 
 ### Removed
 - `SPEC.md` (pre-implementation spec, out of date), `REFACTOR.md` (a plan for staRburst) and a stray `mnt/` spec dump
