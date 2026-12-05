@@ -73,6 +73,17 @@ func TestGetQuota_notFound(t *testing.T) {
 	}
 }
 
+// TestFargateQuotaCodes pins the Service Quotas codes, checked against
+// `aws service-quotas list-service-quotas --service-code fargate` (#75).
+func TestFargateQuotaCodes(t *testing.T) {
+	if QuotaFargateOnDemandVCPU != "L-3032A538" {
+		t.Errorf("on-demand vCPU quota code = %q, want L-3032A538", QuotaFargateOnDemandVCPU)
+	}
+	if QuotaFargateSpotVCPU != "L-36FBB829" {
+		t.Errorf("Spot vCPU quota code = %q, want L-36FBB829", QuotaFargateSpotVCPU)
+	}
+}
+
 // Both not-found paths wrap ErrQuotaNotFound with the quota codes, so callers
 // must match it with errors.Is, not == (#62).
 func TestGetQuota_nilValueIsWrappedNotFound(t *testing.T) {
