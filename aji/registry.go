@@ -3,6 +3,7 @@ package aji
 import (
 	"fmt"
 	"reflect"
+	"runtime/debug"
 	"sync"
 )
 
@@ -74,7 +75,16 @@ func registeredFnName(fn any) (string, error) {
 
 // callRegistered invokes entry.fn on item via reflection.
 // item must be assignable to entry.inputType.
-func callRegistered(entry registeredFn, item any) (any, error) {
+//
+// A panic in entry.fn, or in converting item, is recovered and returned as the
+// error "panic: <value>"; the stack trace goes to workerLog.
+func callRegistered(entry registeredFn, item any) (result any, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Fprintf(workerLog, "aji: panic in registered function: %v\n%s", r, debug.Stack())
+			result, err = nil, fmt.Errorf("panic: %v", r)
+		}
+	}()
 	fnVal := reflect.ValueOf(entry.fn)
 	itemVal := reflect.ValueOf(item)
 	if itemVal.Type() != entry.inputType {
