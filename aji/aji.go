@@ -29,10 +29,13 @@ type Result[U any] struct {
 // Results are returned in the same order as items.
 //
 // Errors:
-//   - BurstPartialError if some tasks fail
+//   - BurstPartialError if any item fails, including when every item fails.
+//     A task whose worker failed as a whole (it could not read its task,
+//     crashed, or its ECS task stopped) contributes one error per item, at
+//     that chunk's positions.
 //   - BurstCostLimitError if max_cost is hit before launching workers
 //   - BurstQuotaError if workers were reduced due to quota (job still runs)
-//   - BurstTimeoutError if context deadline is exceeded
+//   - BurstTimeoutError if WithTimeout expires or the context is done
 func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts ...Option) ([]U, error) {
 	if err := validateSerializable(items); err != nil {
 		return nil, err
@@ -46,6 +49,8 @@ func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts .
 	for _, opt := range opts {
 		opt(o)
 	}
+	ctx, cancel := o.withTimeout(ctx)
+	defer cancel()
 	cfg, err := applyConfig(o)
 	if err != nil {
 		return nil, err
@@ -208,14 +213,21 @@ func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts .
 		return nil, err
 	}
 
-	// Poll until complete
+	// Poll until complete; workers whose ECS task stopped are marked failed
 	startTime := time.Now()
-	if err := pollResults(ctx, s3c, cfg.S3Bucket, sessionID, len(chunks), os.Stdout); err != nil {
+	tasks := sessionTasks{
+		store:     s3c,
+		ecs:       ecsc,
+		bucket:    cfg.S3Bucket,
+		sessionID: sessionID,
+		taskCount: len(chunks),
+	}
+	if err := pollResults(ctx, tasks, os.Stdout); err != nil {
 		return nil, err
 	}
 
 	// Download and assemble results
-	payloads, err := downloadResults(ctx, s3c, cfg.S3Bucket, sessionID, len(chunks))
+	payloads, err := downloadResults(ctx, tasks, chunkSizes(chunks))
 	if err != nil {
 		return nil, err
 	}
@@ -242,6 +254,8 @@ func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts .
 // MapTolerant distributes items across AWS ECS workers like Map, but never returns
 // BurstPartialError. Per-item failures are reported via Result.Err.
 // Infrastructure failures (AWS errors, timeouts) are still returned as error.
+// A task whose worker failed as a whole reports its error in Result.Err for
+// each of its items.
 func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts ...Option) ([]Result[U], error) {
 	if err := validateSerializable(items); err != nil {
 		return nil, err
@@ -255,6 +269,8 @@ func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error)
 	for _, opt := range opts {
 		opt(o)
 	}
+	ctx, cancel := o.withTimeout(ctx)
+	defer cancel()
 	cfg, err := applyConfig(o)
 	if err != nil {
 		return nil, err
@@ -417,14 +433,21 @@ func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error)
 		return nil, err
 	}
 
-	// Poll until complete
+	// Poll until complete; workers whose ECS task stopped are marked failed
 	startTime := time.Now()
-	if err := pollResults(ctx, s3c, cfg.S3Bucket, sessionID, len(chunks), os.Stdout); err != nil {
+	tasks := sessionTasks{
+		store:     s3c,
+		ecs:       ecsc,
+		bucket:    cfg.S3Bucket,
+		sessionID: sessionID,
+		taskCount: len(chunks),
+	}
+	if err := pollResults(ctx, tasks, os.Stdout); err != nil {
 		return nil, err
 	}
 
 	// Download and assemble results
-	payloads, err := downloadResults(ctx, s3c, cfg.S3Bucket, sessionID, len(chunks))
+	payloads, err := downloadResults(ctx, tasks, chunkSizes(chunks))
 	if err != nil {
 		return nil, err
 	}
