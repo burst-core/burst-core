@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 
@@ -53,16 +54,36 @@ func runSetup(cmd *cobra.Command, args []string) {
 	}
 	fmt.Printf("  %s  %s (%s / %s)\n", check(), label("AWS credentials validated"), identity.AccountID, region)
 
-	// Step 2: S3 bucket
-	bucketName := rootFlags.bucket
-	if bucketName == "" {
-		bucketName = "burst-" + region
+	// Step 2: S3 bucket. --bucket wins; otherwise an existing config for this
+	// region keeps its bucket; otherwise burst-{account}-{region}.
+	cfgPath, _ := config.ConfigPath()
+	existing, err := config.Load()
+	if err != nil {
+		if !errors.Is(err, config.ErrNotFound) && rootFlags.bucket == "" {
+			exitWithCode(2, fmt.Sprintf("%s  %s: %v\n     Fix or remove %s, or pass --bucket <name>.",
+				cross(), label("existing config"), err, cfgPath))
+		}
+		existing = nil
+	}
+	bucketName, bucketSource, err := config.ResolveBucket(rootFlags.bucket, existing, region, identity.AccountID)
+	if err != nil {
+		exitWithCode(2, fmt.Sprintf("%s  %s: %v", cross(), label("S3 bucket"), err))
+	}
+	if bucketSource == config.BucketFromConfig {
+		fmt.Printf("     %s\n", label(fmt.Sprintf(
+			"Reusing s3_bucket %s from %s (region %s matches); pass --bucket to use another",
+			bucketName, cfgPath, region)))
 	}
 	s3Client := internalaws.NewS3Client(cfg)
-	if err := s3Client.CreateBucket(ctx, bucketName); err != nil {
+	created, err := s3Client.CreateBucket(ctx, bucketName, identity.AccountID)
+	if err != nil {
 		exitWithCode(3, fmt.Sprintf("%s  %s: %v", cross(), label("S3 bucket"), err))
 	}
-	fmt.Printf("  %s  %s: %s\n", check(), label("S3 bucket"), bucketName)
+	bucketState := "created"
+	if !created {
+		bucketState = "exists, owned by " + identity.AccountID
+	}
+	fmt.Printf("  %s  %s: %s (%s)\n", check(), label("S3 bucket"), bucketName, bucketState)
 
 	// Step 3: IAM roles
 	iamClient := internalaws.NewIAMClient(cfg, identity.AccountID)
@@ -74,7 +95,7 @@ func runSetup(cmd *cobra.Command, args []string) {
 	if err != nil {
 		exitWithCode(3, fmt.Sprintf("%s  %s: %v", cross(), label("IAM task role"), err))
 	}
-	fmt.Printf("  %s  %s: burst-execution-role, burst-task-role\n", check(), label("IAM roles"))
+	fmt.Printf("  %s  %s: burst-execution-role, burst-task-role (S3 access: %s)\n", check(), label("IAM roles"), bucketName)
 
 	// Step 4: ECS cluster
 	ecsClient := internalaws.NewECSClient(cfg)
@@ -108,7 +129,6 @@ func runSetup(cmd *cobra.Command, args []string) {
 	if err := cfg2.Save(); err != nil {
 		exitWithCode(2, fmt.Sprintf("%s  %s: %v", cross(), label("config"), err))
 	}
-	cfgPath, _ := config.ConfigPath()
 	fmt.Printf("  %s  %s: %s\n", check(), label("Config saved"), cfgPath)
 
 	if rootFlags.json {

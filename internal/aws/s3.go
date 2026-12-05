@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -58,26 +59,66 @@ func (c *S3Client) BucketExists(ctx context.Context, bucket string) (bool, error
 	if errors.As(err, &notFound) {
 		return false, nil
 	}
-	// 403 means bucket exists but is owned by another account
+	// 403 means the bucket exists but this identity cannot access it,
+	// usually because another account owns it.
 	if isS3Forbidden(err) {
 		return false, &protocol.BurstSetupError{
 			Step:        "check S3 bucket",
-			Cause:       fmt.Sprintf("bucket %q exists but is owned by another account", bucket),
-			Remediation: "choose a different bucket name in your config",
+			Cause:       fmt.Sprintf("bucket %q exists but this AWS identity cannot access it; it may be owned by another account", bucket),
+			Remediation: "check s3_bucket in ~/.burst/config.json, or re-run setup with --bucket <unique-name>",
 		}
 	}
 	return false, err
 }
 
-// CreateBucket creates an S3 bucket idempotently and applies the standard
-// burst-core bucket configuration (encryption, public access block, lifecycle rules).
-func (c *S3Client) CreateBucket(ctx context.Context, bucket string) error {
-	exists, err := c.BucketExists(ctx, bucket)
+// BucketExistsOwnedBy reports whether bucket exists and is owned by the AWS
+// account accountID. It sends HeadBucket with ExpectedBucketOwner, so S3
+// checks the owner itself. It returns (true, nil) if accountID owns the
+// bucket, (false, nil) if the bucket does not exist, and a BurstSetupError if
+// S3 answers 403: the bucket exists but another account owns it (or this
+// identity lacks s3:ListBucket on it).
+func (c *S3Client) BucketExistsOwnedBy(ctx context.Context, bucket, accountID string) (bool, error) {
+	if accountID == "" {
+		return false, &protocol.BurstSetupError{
+			Step:  "verify S3 bucket owner",
+			Cause: "AWS account ID is empty",
+		}
+	}
+	_, err := c.client.HeadBucket(ctx, &s3.HeadBucketInput{
+		Bucket:              aws.String(bucket),
+		ExpectedBucketOwner: aws.String(accountID),
+	})
+	if err == nil {
+		return true, nil
+	}
+	var notFound *types.NotFound
+	if errors.As(err, &notFound) {
+		return false, nil
+	}
+	if isS3Forbidden(err) {
+		return false, &protocol.BurstSetupError{
+			Step: "verify S3 bucket owner",
+			Cause: fmt.Sprintf("bucket %q exists but is not owned by AWS account %s "+
+				"(or this identity lacks s3:ListBucket on it)", bucket, accountID),
+			Remediation: "re-run with --bucket <unique-name>",
+		}
+	}
+	return false, err
+}
+
+// CreateBucket makes sure bucket exists and is owned by the AWS account
+// accountID, and reports whether it created it. A new bucket gets the standard
+// burst-core configuration (encryption, public access block, lifecycle rules).
+// An existing bucket is left as it is once BucketExistsOwnedBy confirms that
+// accountID owns it; a bucket owned by another account, or a name another
+// account has taken, is a BurstSetupError.
+func (c *S3Client) CreateBucket(ctx context.Context, bucket, accountID string) (created bool, err error) {
+	exists, err := c.BucketExistsOwnedBy(ctx, bucket, accountID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if exists {
-		return nil
+		return false, nil
 	}
 
 	in := &s3.CreateBucketInput{Bucket: aws.String(bucket)}
@@ -89,20 +130,29 @@ func (c *S3Client) CreateBucket(ctx context.Context, bucket string) error {
 	}
 
 	if _, err := c.client.CreateBucket(ctx, in); err != nil {
-		// Race condition: another process created the bucket between our check and create
+		// Race condition: another process in this account created the bucket
+		// between our check and create.
 		if isS3AlreadyOwnedByYou(err) {
-			return nil
+			return false, nil
 		}
-		return &protocol.BurstSetupError{
+		// S3 bucket names are global: another account owns this name.
+		if isS3AlreadyExists(err) {
+			return false, &protocol.BurstSetupError{
+				Step:        "create S3 bucket",
+				Cause:       fmt.Sprintf("bucket name %q is already taken by another AWS account (S3 bucket names are global)", bucket),
+				Remediation: "re-run with --bucket <unique-name>",
+			}
+		}
+		return false, &protocol.BurstSetupError{
 			Step:  "create S3 bucket",
 			Cause: err.Error(),
 		}
 	}
 
 	if err := c.configureBucket(ctx, bucket); err != nil {
-		return err
+		return true, err
 	}
-	return nil
+	return true, nil
 }
 
 // configureBucket applies encryption, public access block, and lifecycle rules.
@@ -275,19 +325,33 @@ func (c *S3Client) EmptyAndDeleteBucket(ctx context.Context, bucket string) erro
 	return err
 }
 
-// isS3Forbidden returns true if the error represents an HTTP 403 from S3.
+// isS3Forbidden reports whether err is an HTTP 403 from S3. HeadBucket
+// responses have no body, so the status code is the reliable signal; the
+// error code is checked too for errors that carry one.
 func isS3Forbidden(err error) bool {
-	var forbidden *types.NoSuchBucket
-	if errors.As(err, &forbidden) {
-		return false
+	var re interface{ HTTPStatusCode() int }
+	if errors.As(err, &re) && re.HTTPStatusCode() == http.StatusForbidden {
+		return true
 	}
-	return strings.Contains(err.Error(), "403") ||
-		strings.Contains(err.Error(), "Forbidden") ||
-		strings.Contains(err.Error(), "AccessDenied")
+	var apiErr interface{ ErrorCode() string }
+	if errors.As(err, &apiErr) {
+		switch apiErr.ErrorCode() {
+		case "Forbidden", "AccessDenied":
+			return true
+		}
+	}
+	return false
 }
 
 // isS3AlreadyOwnedByYou returns true if the error is BucketAlreadyOwnedByYou.
 func isS3AlreadyOwnedByYou(err error) bool {
 	var alreadyOwned *types.BucketAlreadyOwnedByYou
 	return errors.As(err, &alreadyOwned)
+}
+
+// isS3AlreadyExists returns true if the error is BucketAlreadyExists: the
+// name is taken by another AWS account.
+func isS3AlreadyExists(err error) bool {
+	var alreadyExists *types.BucketAlreadyExists
+	return errors.As(err, &alreadyExists)
 }
