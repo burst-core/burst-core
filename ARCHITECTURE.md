@@ -92,6 +92,12 @@ The AWS identity running `burst-core setup` needs:
 - `ec2:DescribeVpcs`, `ec2:DescribeSubnets`, `ec2:DescribeSecurityGroups`
 - `servicequotas:GetServiceQuota`
 
+The identity that runs aji's `Map`, `MapTolerant` or `Collect` also needs
+`ecs:ListTasks` and `ecs:DescribeTasks`. aji uses them to find workers whose
+ECS task stopped without writing a terminal status, and marks those tasks
+`failed`. Without them it warns once and relies on the status files and the
+caller's timeout.
+
 ---
 
 ## Worker Lifecycle
