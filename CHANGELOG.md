@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Callers now need `ecs:ListTasks` and `ecs:DescribeTasks`.** Without them aji prints one warning and waits on the status files and the timeout.
 - aji: a task that failed as a whole (status `failed`, `.error`, no `.result`) no longer turns `Map` into an opaque download error or makes `MapTolerant` return nothing ([#40](https://github.com/scttfrdmn/burst-core/issues/40)). Each of its items gets the task's error at its original position: `Map` and `Collect` return `BurstPartialError` (also when every item failed) and `MapTolerant` returns per-item `Result.Err`
 - Fargate Spot vCPU quota code was `L-7F6USBRE`, which doesn't exist, so every Spot quota lookup failed and aji silently capped Spot jobs with the on-demand quota; it is now `L-36FBB829` ([#75](https://github.com/scttfrdmn/burst-core/issues/75))
+- `burst-core setup` no longer exits with code 4 at the Fargate quota step when Service Quotas has no value for the quota (`NoSuchResourceException` or a nil value), which stopped setup before it wrote the config; it reports "unknown (quota API unavailable)" as intended. `status` and `quota check` likewise report the quota as unknown instead of as an error. `ErrQuotaNotFound` is returned wrapped, and the CLI compared it with `==`; it now uses `errors.Is` ([#62](https://github.com/scttfrdmn/burst-core/issues/62))
 
 ### Removed
 - `SPEC.md` (pre-implementation spec, out of date), `REFACTOR.md` (a plan for staRburst) and a stray `mnt/` spec dump
