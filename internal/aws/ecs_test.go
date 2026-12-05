@@ -473,3 +473,35 @@ func TestListSessionTasks_none(t *testing.T) {
 		t.Fatalf("got %v, %v; want no tasks, no error", tasks, err)
 	}
 }
+
+// Workers log to the group setup creates (WorkerLogGroup), and can still
+// create it themselves if it was deleted (the execution role's burst-logs
+// policy grants logs:CreateLogGroup for this).
+func TestRegisterTaskDefinition_logConfiguration(t *testing.T) {
+	var got map[string]string
+	c := &ECSClient{client: &mockECS{
+		registerTaskDefinition: func(_ context.Context, in *ecs.RegisterTaskDefinitionInput, _ ...func(*ecs.Options)) (*ecs.RegisterTaskDefinitionOutput, error) {
+			lc := in.ContainerDefinitions[0].LogConfiguration
+			if lc == nil || lc.LogDriver != types.LogDriverAwslogs {
+				t.Fatalf("LogConfiguration = %+v, want the awslogs driver", lc)
+			}
+			got = lc.Options
+			return &ecs.RegisterTaskDefinitionOutput{TaskDefinition: &types.TaskDefinition{TaskDefinitionArn: aws.String("arn:td")}}, nil
+		},
+	}, region: "us-west-2", cluster: "burst-cluster"}
+
+	if _, err := c.RegisterTaskDefinition(context.Background(), "burst-s", "img", 1, 2048, "arn:exec", "arn:task", nil, "amd64"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	want := map[string]string{
+		"awslogs-group":         "/burst/workers",
+		"awslogs-region":        "us-west-2",
+		"awslogs-stream-prefix": "burst",
+		"awslogs-create-group":  "true",
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("log option %s = %q, want %q", k, got[k], v)
+		}
+	}
+}

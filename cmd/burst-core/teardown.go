@@ -106,7 +106,19 @@ func runTeardown(ctx context.Context) {
 		fmt.Printf("  %s  ECS cluster deleted: burst-cluster\n", check())
 	}
 
-	// Step 4: IAM roles
+	// Step 4: worker log group
+	logsClient := internalaws.NewLogsClient(awsCfg)
+	if deleted, err := logsClient.DeleteLogGroup(ctx, internalaws.WorkerLogGroup); err != nil {
+		errs = append(errs, err)
+		fmt.Printf("  %s  CloudWatch log group: %v\n", cross(), err)
+	} else if !deleted {
+		fmt.Printf("  %s  CloudWatch log group not found: %s\n", check(), internalaws.WorkerLogGroup)
+	} else {
+		fmt.Printf("  %s  CloudWatch log group deleted: %s\n", check(), internalaws.WorkerLogGroup)
+	}
+
+	// Step 5: IAM roles. DeleteRole removes every inline policy (burst-ecr-pull,
+	// burst-logs, burst-s3-access) and detaches managed ones first.
 	iamClient := internalaws.NewIAMClient(awsCfg, identity.AccountID)
 	roleErrs := 0
 	for _, roleName := range []string{"burst-execution-role", "burst-task-role"} {
@@ -121,7 +133,7 @@ func runTeardown(ctx context.Context) {
 		fmt.Printf("  %s  IAM roles deleted: burst-execution-role, burst-task-role\n", check())
 	}
 
-	// Step 5: S3 bucket. Only empty and delete a bucket this account owns.
+	// Step 6: S3 bucket. Only empty and delete a bucket this account owns.
 	s3Client := internalaws.NewS3Client(awsCfg)
 	if owned, err := s3Client.BucketExistsOwnedBy(ctx, bucketName, identity.AccountID); err != nil {
 		errs = append(errs, err)
@@ -135,7 +147,7 @@ func runTeardown(ctx context.Context) {
 		fmt.Printf("  %s  S3 bucket deleted: %s\n", check(), bucketName)
 	}
 
-	// Step 6: config file
+	// Step 7: config file
 	cfgPath, _ := config.ConfigPath()
 	if removeErr := os.Remove(cfgPath); removeErr != nil && !os.IsNotExist(removeErr) {
 		errs = append(errs, removeErr)

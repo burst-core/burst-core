@@ -92,6 +92,10 @@ func (s *DetachedSession) Cleanup(ctx context.Context) error {
 // returns the session ID. The calling process can exit after Submit returns; workers
 // continue running in AWS.
 //
+// Submit runs the image Setup pushed for the session's WithWorkerBinaryPath (default:
+// the running binary) and WithArch (default: amd64). If that image is not in ECR it
+// returns BurstSetupError before writing anything to S3.
+//
 // Go's type system does not allow generic methods, so this is a package-level function.
 func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn func(T) (U, error)) (string, error) {
 	if err := validateSerializable(items); err != nil {
@@ -121,17 +125,17 @@ func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn fun
 	s3c := internalaws.NewS3Client(awsCfg)
 	ecsc := internalaws.NewECSClient(awsCfg)
 
-	binaryPath, err := currentBinaryPath()
-	if err != nil {
-		return "", fmt.Errorf("determining binary path: %w", err)
-	}
-	envHash, err := EnvHash(binaryPath)
+	// Resolve the worker image and verify it is in ECR before writing anything
+	// to S3, so a missing image leaves no session behind.
+	img, err := resolveWorkerImage(s.opts.BinaryPath, s.opts.Arch)
 	if err != nil {
 		return "", err
 	}
-	accountID := extractAccountID(cfg.ECRBaseURI)
-	ecrc := internalaws.NewECRClient(awsCfg, accountID)
-	s.imageURI = fmt.Sprintf("%s/burst-workers-go:%s", cfg.ECRBaseURI, envHash)
+	ecrc := internalaws.NewECRClient(awsCfg, extractAccountID(cfg.ECRBaseURI))
+	if err := verifyWorkerImage(ctx, ecrc, img, "submitting work"); err != nil {
+		return "", err
+	}
+	s.imageURI = img.uri(cfg.ECRBaseURI)
 
 	// Chunk items
 	chunks := chunkItems(items, s.opts.Workers)
@@ -154,7 +158,7 @@ func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn fun
 			CreatedAt:    now,
 			UpdatedAt:    now,
 		},
-		EnvHash:          envHash,
+		EnvHash:          img.envHash,
 		LibraryVersion:   version,
 		WorkersRequested: s.opts.Workers,
 		WorkersActual:    s.opts.Workers,
@@ -168,19 +172,6 @@ func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn fun
 	}
 	if err := internalsession.WriteManifest(ctx, s3c, s.bucket, m); err != nil {
 		return "", fmt.Errorf("writing manifest: %w", err)
-	}
-
-	// Verify ECR image exists
-	exists, err := ecrc.ImageExists(ctx, "burst-workers-go", envHash)
-	if err != nil {
-		return "", fmt.Errorf("checking ECR image: %w", err)
-	}
-	if !exists {
-		return "", &BurstSetupError{
-			Step:        "verify ECR image",
-			Cause:       fmt.Sprintf("no image with tag %s in burst-workers-go", envHash),
-			Remediation: "run aji.Setup() before submitting work",
-		}
 	}
 
 	// Upload all task files
@@ -217,6 +208,7 @@ func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn fun
 		securityGroups:   []string{sg},
 		spot:             s.opts.Spot,
 		quotaVCPU:        cfg.FargateQuotaVCPU,
+		arch:             img.arch,
 	}); err != nil {
 		return "", err
 	}
