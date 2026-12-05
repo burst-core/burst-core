@@ -39,7 +39,7 @@ const (
 	// QuotaFargateOnDemandVCPU is the quota code for Fargate on-demand vCPU.
 	QuotaFargateOnDemandVCPU = "L-3032A538"
 	// QuotaFargateSpotVCPU is the quota code for Fargate Spot vCPU.
-	QuotaFargateSpotVCPU = "L-7F6USBRE"
+	QuotaFargateSpotVCPU = "L-36FBB829"
 
 	// ecsServiceCode is the AWS service code for ECS/Fargate quotas.
 	ecsServiceCode = "fargate"

@@ -39,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Empty `items` return an empty slice (`[]U{}` or `[]Result[U]{}`) and a nil error without reading the config or calling AWS. `Submit` with no items returns an error saying there is nothing to submit.
   - If the Fargate vCPU quota is below one worker's CPU, `Map` and `MapTolerant` return `BurstQuotaError` (`ActualWorkers` 0, with the quota's name and code) before provisioning anything. A quota that fits some of the workers still prints a warning and runs with fewer.
   - `Map`, `MapTolerant` and `Submit` return an error unless workers, CPU and memory are greater than 0 once options and `~/.burst/config.json` are merged
+- Fargate Spot vCPU quota code was `L-7F6USBRE`, which doesn't exist, so every Spot quota lookup failed and aji silently capped Spot jobs with the on-demand quota; it is now `L-36FBB829` ([#75](https://github.com/scttfrdmn/burst-core/issues/75))
+- `burst-core setup` no longer exits with code 4 at the Fargate quota step when Service Quotas has no value for the quota (`NoSuchResourceException` or a nil value), which stopped setup before it wrote the config; it reports "unknown (quota API unavailable)" as intended. `status` and `quota check` likewise report the quota as unknown instead of as an error. `ErrQuotaNotFound` is returned wrapped, and the CLI compared it with `==`; it now uses `errors.Is` ([#62](https://github.com/scttfrdmn/burst-core/issues/62))
 
 ### Removed
 - `SPEC.md` (pre-implementation spec, out of date), `REFACTOR.md` (a plan for staRburst) and a stray `mnt/` spec dump
