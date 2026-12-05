@@ -19,6 +19,7 @@
 package aji
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -67,8 +68,24 @@ func WithCostAlert(usd float64) Option { return func(o *options) { o.CostAlert =
 // WithRegion overrides the AWS region from ~/.burst/config.json.
 func WithRegion(r string) Option { return func(o *options) { o.Region = r } }
 
-// WithTimeout sets a maximum duration to wait for results.
+// WithTimeout bounds how long Map and MapTolerant run, and how long Collect
+// waits for a session created with it. When it expires they return
+// BurstTimeoutError; the session stays in S3 and can be reattached. Zero, the
+// default, means no timeout.
+//
+// Workers whose ECS task stops without reporting a result are detected and
+// marked failed even without a timeout, but ECS keeps stopped tasks visible for
+// only about an hour, so set a timeout (or a ctx deadline) for long Collects.
 func WithTimeout(d time.Duration) Option { return func(o *options) { o.Timeout = d } }
+
+// withTimeout returns ctx bounded by o.Timeout, or ctx unchanged when no
+// timeout is set. The caller must call the returned cancel function.
+func (o *options) withTimeout(ctx context.Context) (context.Context, context.CancelFunc) {
+	if o.Timeout > 0 {
+		return context.WithTimeout(ctx, o.Timeout)
+	}
+	return ctx, func() {}
+}
 
 // WithArch sets the CPU architecture for ECS workers: "amd64" (default, x86_64) or
 // "arm64" (Graviton2/3, ~20% cheaper and often faster for compute workloads).

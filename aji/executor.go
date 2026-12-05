@@ -5,12 +5,34 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"time"
 
 	internalaws "github.com/scttfrdmn/burst-core/internal/aws"
 	internalcost "github.com/scttfrdmn/burst-core/internal/cost"
 	"github.com/scttfrdmn/burst-core/pkg/protocol"
+)
+
+// objectStore is the subset of *internalaws.S3Client used by the upload, poll,
+// download and worker paths. Tests substitute an in-memory fake.
+type objectStore interface {
+	GetObject(ctx context.Context, bucket, key string) ([]byte, error)
+	PutObject(ctx context.Context, bucket, key string, body []byte) error
+}
+
+// sessionTaskLister is the subset of *internalaws.ECSClient used to check
+// whether a session's workers are still alive. Tests substitute a fake.
+type sessionTaskLister interface {
+	ListSessionTasks(ctx context.Context, sessionID string) ([]internalaws.SessionTask, error)
+}
+
+const (
+	// statusPollInterval is how often the client reads task status files.
+	statusPollInterval = 2 * time.Second
+	// livenessCheckInterval is how often the client asks ECS whether the
+	// workers of unfinished tasks are still alive.
+	livenessCheckInterval = 15 * time.Second
 )
 
 // chunkItems splits items into n equal-sized chunks.
@@ -36,8 +58,17 @@ func chunkItems[T any](items []T, n int) [][]T {
 	return chunks
 }
 
+// chunkSizes returns the item count of each chunk.
+func chunkSizes[T any](chunks [][]T) []int {
+	sizes := make([]int, len(chunks))
+	for i, c := range chunks {
+		sizes[i] = len(c)
+	}
+	return sizes
+}
+
 type uploadArgs struct {
-	s3c       *internalaws.S3Client
+	s3c       objectStore
 	bucket    string
 	sessionID string
 	fnName    string
@@ -80,7 +111,7 @@ func uploadTasks[T any](ctx context.Context, args uploadArgs, chunks [][]T) erro
 
 type launchOpts struct {
 	ecsc             *internalaws.ECSClient
-	s3c              *internalaws.S3Client
+	s3c              objectStore
 	imageURI         string
 	sessionID        string
 	bucket           string
@@ -142,6 +173,8 @@ func launchWorkers(ctx context.Context, opts launchOpts) error {
 					"BURST_TASK_ID":       taskID,
 					"BURST_FUNCTION_NAME": opts.fnName,
 				},
+				SessionID: opts.sessionID,
+				TaskID:    taskID,
 			})
 			if err != nil {
 				return fmt.Errorf("launching task %s: %w", taskID, err)
@@ -149,7 +182,14 @@ func launchWorkers(ctx context.Context, opts launchOpts) error {
 		}
 		// Wait for this wave before launching the next one
 		if end < opts.taskCount {
-			if err := waitForTasks(ctx, opts.s3c, opts.bucket, opts.sessionID, launched, end); err != nil {
+			st := sessionTasks{
+				store:     opts.s3c,
+				ecs:       opts.ecsc,
+				bucket:    opts.bucket,
+				sessionID: opts.sessionID,
+				taskCount: opts.taskCount,
+			}
+			if err := waitForTasks(ctx, st, launched, end); err != nil {
 				return err
 			}
 		}
@@ -157,41 +197,247 @@ func launchWorkers(ctx context.Context, opts launchOpts) error {
 	return nil
 }
 
-// waitForTasks polls S3 status files for tasks [start, end) until all are terminal.
-func waitForTasks(ctx context.Context, s3c *internalaws.S3Client, bucket, sessionID string, start, end int) error {
-	ticker := time.NewTicker(2 * time.Second)
+// sessionTasks names a session's tasks in S3 and, for liveness checks, in ECS.
+type sessionTasks struct {
+	store     objectStore
+	ecs       sessionTaskLister // nil: S3 status files only, no liveness checks
+	bucket    string
+	sessionID string
+	taskCount int
+}
+
+// isTerminalStatus reports whether a task status file value is final.
+func isTerminalStatus(s string) bool {
+	switch s {
+	case "done", "failed", "partial":
+		return true
+	}
+	return false
+}
+
+// taskWatcher polls the S3 status files of a session's tasks. Every
+// livenessEvery it also asks ECS whether the workers of unfinished tasks are
+// still alive. When a worker's ECS task has stopped without writing a terminal
+// status (OOM kill, image pull failure, crash, Spot interruption), the watcher
+// writes the task's .error and status "failed" on the worker's behalf, so Map,
+// Collect, DetachedSession.Status and the CLI all see the same state.
+//
+// ECS keeps stopped tasks visible for only about an hour. A worker that died
+// longer ago than that cannot be detected, and waiting falls back to the
+// context deadline.
+type taskWatcher struct {
+	sessionTasks
+	pollEvery     time.Duration
+	livenessEvery time.Duration
+	progress      io.Writer // nil: no progress lines
+
+	statuses       []string // last status read per task index
+	livenessWarned bool
+}
+
+func newTaskWatcher(st sessionTasks, progress io.Writer) *taskWatcher {
+	return &taskWatcher{
+		sessionTasks:  st,
+		pollEvery:     statusPollInterval,
+		livenessEvery: livenessCheckInterval,
+		progress:      progress,
+		statuses:      make([]string, st.taskCount),
+	}
+}
+
+// waitAll waits until every task has a terminal status, writing progress
+// lines. It returns BurstTimeoutError if ctx is done first.
+func (w *taskWatcher) waitAll(ctx context.Context) error {
+	start := time.Now()
+	if err := w.wait(ctx, 0, w.taskCount); err != nil {
+		done, failed := w.counts()
+		return &BurstTimeoutError{
+			SessionID: w.sessionID,
+			Status: &protocol.SessionStatus{
+				SessionID:      w.sessionID,
+				Status:         protocol.StatusRunning,
+				TasksTotal:     w.taskCount,
+				TasksComplete:  done,
+				TasksFailed:    failed,
+				ElapsedSeconds: time.Since(start).Seconds(),
+			},
+		}
+	}
+	return nil
+}
+
+// wait blocks until tasks [start, end) all have a terminal status. It returns
+// ctx.Err() if ctx is done first.
+func (w *taskWatcher) wait(ctx context.Context, start, end int) error {
+	ticker := time.NewTicker(w.pollEvery)
 	defer ticker.Stop()
+	began := time.Now()
+	lastLiveness := began
+
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-ticker.C:
-			allDone := true
-			for i := start; i < end; i++ {
-				taskID := protocol.TaskID(i)
-				keys := protocol.S3Keys(bucket, sessionID)
-				data, err := s3c.GetObject(ctx, bucket, keys.StatusKey(taskID))
-				if err != nil {
-					allDone = false
-					continue
-				}
-				switch string(data) {
-				case "done", "failed", "partial":
-					// terminal
-				default:
-					allDone = false
-				}
-			}
-			if allDone {
-				return nil
-			}
+		}
+		w.refresh(ctx, start, end)
+		if w.ecs != nil && !w.allTerminal(start, end) && time.Since(lastLiveness) >= w.livenessEvery {
+			w.checkLiveness(ctx, start, end)
+			lastLiveness = time.Now()
+		}
+		if w.progress != nil {
+			done, failed := w.counts()
+			fmt.Fprint(w.progress, internalcost.ProgressLine(done+failed, w.taskCount, time.Since(began)))
+		}
+		if w.allTerminal(start, end) {
+			return nil
 		}
 	}
 }
 
+// refresh re-reads the status file of every unfinished task in [start, end).
+// A missing or unreadable status file leaves the task pending.
+func (w *taskWatcher) refresh(ctx context.Context, start, end int) {
+	keys := protocol.S3Keys(w.bucket, w.sessionID)
+	for i := start; i < end; i++ {
+		if isTerminalStatus(w.statuses[i]) {
+			continue
+		}
+		data, err := w.store.GetObject(ctx, w.bucket, keys.StatusKey(protocol.TaskID(i)))
+		if err != nil {
+			continue
+		}
+		w.statuses[i] = string(data)
+	}
+}
+
+func (w *taskWatcher) allTerminal(start, end int) bool {
+	for i := start; i < end; i++ {
+		if !isTerminalStatus(w.statuses[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// counts returns the number of done tasks and of failed or partial tasks,
+// as last read.
+func (w *taskWatcher) counts() (done, failed int) {
+	for _, s := range w.statuses {
+		switch s {
+		case "done":
+			done++
+		case "failed", "partial":
+			failed++
+		}
+	}
+	return done, failed
+}
+
+// checkLiveness asks ECS for the session's tasks and marks every unfinished
+// task in [start, end) whose worker has stopped as failed. If ECS cannot be
+// queried, nothing is marked and polling carries on with S3 status only.
+func (w *taskWatcher) checkLiveness(ctx context.Context, start, end int) {
+	tasks, err := w.ecs.ListSessionTasks(ctx, w.sessionID)
+	if err != nil {
+		if ctx.Err() == nil && !w.livenessWarned && w.progress != nil {
+			fmt.Fprintf(w.progress, "\n⚠ Cannot check ECS task state (%v); waiting on S3 status files only\n", err)
+		}
+		w.livenessWarned = true
+		return
+	}
+	byID := map[string][]internalaws.SessionTask{}
+	for _, t := range tasks {
+		if t.BurstTaskID != "" {
+			byID[t.BurstTaskID] = append(byID[t.BurstTaskID], t)
+		}
+	}
+
+	keys := protocol.S3Keys(w.bucket, w.sessionID)
+	for i := start; i < end; i++ {
+		if isTerminalStatus(w.statuses[i]) {
+			continue
+		}
+		taskID := protocol.TaskID(i)
+		stopped, ok := stoppedTask(byID[taskID])
+		if !ok {
+			continue
+		}
+		// The worker may have written its final status just before it exited.
+		data, err := w.store.GetObject(ctx, w.bucket, keys.StatusKey(taskID))
+		if err == nil && isTerminalStatus(string(data)) {
+			w.statuses[i] = string(data)
+			continue
+		}
+		if err != nil && !internalaws.IsNoSuchKey(err) {
+			continue // cannot tell; try again at the next check
+		}
+		reason := stoppedTaskReason(stopped)
+		if err := w.store.PutObject(ctx, w.bucket, keys.ErrorKey(taskID), []byte(reason)); err != nil {
+			continue
+		}
+		if err := w.store.PutObject(ctx, w.bucket, keys.StatusKey(taskID), []byte("failed")); err != nil {
+			continue
+		}
+		w.statuses[i] = "failed"
+	}
+}
+
+// stoppedTask returns the ECS task to report for a burst task if every ECS
+// task launched for it has stopped. It returns false if there is none (ECS
+// has no record, or not yet) or if one is still alive.
+func stoppedTask(ts []internalaws.SessionTask) (internalaws.SessionTask, bool) {
+	if len(ts) == 0 {
+		return internalaws.SessionTask{}, false
+	}
+	for _, t := range ts {
+		if t.LastStatus != "STOPPED" {
+			return internalaws.SessionTask{}, false
+		}
+	}
+	return ts[len(ts)-1], true
+}
+
+// stoppedTaskReason describes why a worker's ECS task stopped, e.g.
+//
+//	ECS task stopped: OutOfMemoryError: Container killed due to memory usage (exit 137)
+func stoppedTaskReason(t internalaws.SessionTask) string {
+	var detail string
+	var exitCode *int32
+	for _, c := range t.Containers {
+		if detail == "" {
+			detail = c.Reason
+		}
+		if exitCode == nil {
+			exitCode = c.ExitCode
+		}
+	}
+	if detail == "" {
+		detail = t.StoppedReason
+	}
+	if detail == "" {
+		detail = t.StopCode
+	}
+	if detail == "" {
+		detail = "no reason reported"
+	}
+	msg := "ECS task stopped: " + detail
+	if exitCode != nil {
+		msg += fmt.Sprintf(" (exit %d)", *exitCode)
+	}
+	return msg
+}
+
+// waitForTasks waits until tasks [start, end) have a terminal status, with
+// the same ECS liveness checks as pollResults. It returns ctx.Err() if ctx is
+// done first.
+func waitForTasks(ctx context.Context, st sessionTasks, start, end int) error {
+	return newTaskWatcher(st, nil).wait(ctx, start, end)
+}
+
 // countTaskStatuses returns the count of done tasks and failed/partial tasks.
 // Tasks whose status file does not yet exist are counted as pending (neither done nor failed).
-func countTaskStatuses(ctx context.Context, s3c *internalaws.S3Client, bucket, sessionID string, taskCount int) (done, failed int, err error) {
+func countTaskStatuses(ctx context.Context, s3c objectStore, bucket, sessionID string, taskCount int) (done, failed int, err error) {
 	keys := protocol.S3Keys(bucket, sessionID)
 	for i := range taskCount {
 		taskID := protocol.TaskID(i)
@@ -209,66 +455,37 @@ func countTaskStatuses(ctx context.Context, s3c *internalaws.S3Client, bucket, s
 	return done, failed, nil
 }
 
-// pollResults polls S3 status files every 2 seconds until all tasks reach a terminal state.
-// Progress lines are written to w. Returns BurstTimeoutError if ctx deadline is exceeded.
-func pollResults(ctx context.Context, s3c *internalaws.S3Client, bucket, sessionID string, taskCount int, w io.Writer) error {
-	ticker := time.NewTicker(2 * time.Second)
-	defer ticker.Stop()
-	start := time.Now()
-
-	for {
-		select {
-		case <-ctx.Done():
-			done, failed, _ := countTaskStatuses(ctx, s3c, bucket, sessionID, taskCount)
-			return &BurstTimeoutError{
-				SessionID: sessionID,
-				Status: &protocol.SessionStatus{
-					SessionID:      sessionID,
-					Status:         protocol.StatusRunning,
-					TasksTotal:     taskCount,
-					TasksComplete:  done,
-					TasksFailed:    failed,
-					ElapsedSeconds: time.Since(start).Seconds(),
-				},
-			}
-		case <-ticker.C:
-			done, failed, err := countTaskStatuses(ctx, s3c, bucket, sessionID, taskCount)
-			if err != nil {
-				return err
-			}
-			fmt.Fprint(w, internalcost.ProgressLine(done+failed, taskCount, time.Since(start)))
-			if done+failed == taskCount {
-				return nil
-			}
-		}
-	}
+// pollResults polls task status files every 2 seconds, and ECS task state
+// every 15 seconds, until all tasks reach a terminal state. Progress lines are
+// written to w. Returns BurstTimeoutError if ctx is done first.
+func pollResults(ctx context.Context, st sessionTasks, w io.Writer) error {
+	return newTaskWatcher(st, w).waitAll(ctx)
 }
 
 // downloadResults downloads all result files concurrently and returns them in task order.
-func downloadResults(ctx context.Context, s3c *internalaws.S3Client, bucket, sessionID string, taskCount int) ([]*resultPayload, error) {
-	keys := protocol.S3Keys(bucket, sessionID)
-	payloads := make([]*resultPayload, taskCount)
+//
+// A task whose status is "failed" and that has no .result (its worker failed
+// before running any item, or died) gets a synthesized payload with one error
+// per item in its chunk, carrying the task's .error text ("task failed" if
+// there is none). chunkSizes gives each chunk's item count; when it is nil, as
+// in Collect, the count is read from the task's .task file.
+func downloadResults(ctx context.Context, st sessionTasks, chunkSizes []int) ([]*resultPayload, error) {
+	payloads := make([]*resultPayload, st.taskCount)
 	var mu sync.Mutex
 	var wg sync.WaitGroup
-	errCh := make(chan error, taskCount)
+	errCh := make(chan error, st.taskCount)
 	sem := make(chan struct{}, 20)
 
-	for i := range taskCount {
+	for i := range st.taskCount {
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(idx int) {
 			defer wg.Done()
 			defer func() { <-sem }()
 
-			taskID := protocol.TaskID(idx)
-			data, err := s3c.GetObject(ctx, bucket, keys.ResultKey(taskID))
+			p, err := downloadResult(ctx, st, idx, chunkSizes)
 			if err != nil {
-				errCh <- fmt.Errorf("downloading result %s: %w", taskID, err)
-				return
-			}
-			p, err := DeserializeResult(data)
-			if err != nil {
-				errCh <- fmt.Errorf("deserializing result %s: %w", taskID, err)
+				errCh <- err
 				return
 			}
 			mu.Lock()
@@ -284,8 +501,85 @@ func downloadResults(ctx context.Context, s3c *internalaws.S3Client, bucket, ses
 	return payloads, nil
 }
 
+// downloadResult returns task idx's result payload; see downloadResults.
+func downloadResult(ctx context.Context, st sessionTasks, idx int, chunkSizes []int) (*resultPayload, error) {
+	keys := protocol.S3Keys(st.bucket, st.sessionID)
+	taskID := protocol.TaskID(idx)
+
+	data, resultErr := st.store.GetObject(ctx, st.bucket, keys.ResultKey(taskID))
+	if resultErr == nil {
+		p, err := DeserializeResult(data)
+		if err != nil {
+			return nil, fmt.Errorf("deserializing result %s: %w", taskID, err)
+		}
+		return p, nil
+	}
+	if !internalaws.IsNoSuchKey(resultErr) {
+		return nil, fmt.Errorf("downloading result %s: %w", taskID, resultErr)
+	}
+
+	// No .result: only a failed task may lack one.
+	status, err := st.store.GetObject(ctx, st.bucket, keys.StatusKey(taskID))
+	if err != nil && !internalaws.IsNoSuchKey(err) {
+		return nil, fmt.Errorf("reading status %s: %w", taskID, err)
+	}
+	if string(status) != "failed" {
+		return nil, fmt.Errorf("downloading result %s: %w", taskID, resultErr)
+	}
+
+	msg := "task failed"
+	errText, err := st.store.GetObject(ctx, st.bucket, keys.ErrorKey(taskID))
+	switch {
+	case err == nil:
+		if s := strings.TrimSpace(string(errText)); s != "" {
+			msg = s
+		}
+	case !internalaws.IsNoSuchKey(err):
+		return nil, fmt.Errorf("reading error %s: %w", taskID, err)
+	}
+
+	var n int
+	if idx < len(chunkSizes) {
+		n = chunkSizes[idx]
+	} else if n, err = countTaskItems(ctx, st, taskID); err != nil {
+		return nil, err
+	}
+	return failedTaskPayload(n, msg), nil
+}
+
+// countTaskItems returns the number of items in a task's .task file.
+func countTaskItems(ctx context.Context, st sessionTasks, taskID string) (int, error) {
+	keys := protocol.S3Keys(st.bucket, st.sessionID)
+	data, err := st.store.GetObject(ctx, st.bucket, keys.TaskKey(taskID))
+	if err != nil {
+		return 0, fmt.Errorf("reading task %s to count its items: %w", taskID, err)
+	}
+	p, err := DeserializeTask(data)
+	if err != nil {
+		return 0, fmt.Errorf("counting items in task %s: %w", taskID, err)
+	}
+	var items []json.RawMessage
+	if err := json.Unmarshal(p.Items, &items); err != nil {
+		return 0, fmt.Errorf("counting items in task %s: %w", taskID, err)
+	}
+	return len(items), nil
+}
+
+// failedTaskPayload is the result of a task that failed as a whole: n items,
+// each with a nil result and the error msg.
+func failedTaskPayload(n int, msg string) *resultPayload {
+	p := &resultPayload{
+		Results: make([]json.RawMessage, n),
+		Errors:  make([]string, n),
+	}
+	for i := range p.Errors {
+		p.Errors[i] = msg
+	}
+	return p
+}
+
 // assembleResults[U] flattens all result chunks into the original item order.
-// Returns BurstPartialError if any items failed.
+// Returns BurstPartialError if any items failed, including when all of them did.
 func assembleResults[U any](payloads []*resultPayload) ([]U, error) {
 	var allRaw []json.RawMessage
 	var allErrors []string

@@ -226,18 +226,33 @@ func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn fun
 // Collect[U any] is a package-level generic function that polls until all tasks complete
 // and returns the assembled results in original item order.
 //
+// Like Map, Collect returns BurstPartialError if any item failed, including
+// when every item did, and marks tasks whose ECS task stopped without a result
+// as failed. ECS keeps stopped tasks visible for only about an hour, so when
+// collecting long after a worker died, Collect cannot detect it and waits
+// until ctx is done or the session's WithTimeout expires (BurstTimeoutError).
+//
 // Go's type system does not allow generic methods, so this is a package-level function.
 func Collect[U any](ctx context.Context, s *DetachedSession) ([]U, error) {
+	ctx, cancel := s.opts.withTimeout(ctx)
+	defer cancel()
 	awsCfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(s.region))
 	if err != nil {
 		return nil, fmt.Errorf("loading AWS config: %w", err)
 	}
-	s3c := internalaws.NewS3Client(awsCfg)
+	tasks := sessionTasks{
+		store:     internalaws.NewS3Client(awsCfg),
+		ecs:       internalaws.NewECSClient(awsCfg),
+		bucket:    s.bucket,
+		sessionID: s.sessionID,
+		taskCount: s.taskCount,
+	}
 
-	if err := pollResults(ctx, s3c, s.bucket, s.sessionID, s.taskCount, os.Stdout); err != nil {
+	if err := pollResults(ctx, tasks, os.Stdout); err != nil {
 		return nil, err
 	}
-	payloads, err := downloadResults(ctx, s3c, s.bucket, s.sessionID, s.taskCount)
+	// No chunk sizes in memory: failed tasks' item counts come from .task files.
+	payloads, err := downloadResults(ctx, tasks, nil)
 	if err != nil {
 		return nil, err
 	}
