@@ -11,6 +11,7 @@ package e2e
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -41,10 +43,30 @@ func failOnOdd(x int) (int, error) {
 	return x * 2, nil
 }
 
+// exitOnThree kills the worker process outright on item 3, the way an OOM kill
+// or a crash would. recover() cannot catch it and the task's status stays
+// "running", so only the client's ECS liveness check can notice.
+func exitOnThree(x int) (int, error) {
+	if x == 3 && aji.IsWorkerMode() {
+		os.Exit(3)
+	}
+	return x * 2, nil
+}
+
+// panicOnThree panics on item 3; the worker recovers it as that item's error.
+func panicOnThree(x int) (int, error) {
+	if x == 3 {
+		panic(fmt.Sprintf("bad item %d", x))
+	}
+	return x * 2, nil
+}
+
 func init() {
 	aji.Register("double", double)
 	aji.Register("square", square)
 	aji.Register("failOnOdd", failOnOdd)
+	aji.Register("exitOnThree", exitOnThree)
+	aji.Register("panicOnThree", panicOnThree)
 
 	if aji.IsWorkerMode() {
 		os.Exit(aji.RunWorker(context.Background()))
@@ -211,6 +233,101 @@ func TestAjiMapPartialError(t *testing.T) {
 	}
 	t.Logf("got expected partial error: %d failed, %d succeeded",
 		partial.FailedCount, partial.SuccessCount)
+}
+
+// checkPartial asserts that err is a BurstPartialError in which the items at
+// failed positions carry an error accepted by wantErr, and every other item
+// succeeded with item*2.
+func checkPartial(t *testing.T, err error, items []int, failed map[int]bool, wantErr func(string) bool) {
+	t.Helper()
+	var partial *aji.BurstPartialError
+	if !errors.As(err, &partial) {
+		t.Fatalf("expected BurstPartialError, got %T: %v", err, err)
+	}
+	if len(partial.Errors) != len(items) || len(partial.Results) != len(items) {
+		t.Fatalf("got %d results and %d errors, want %d each", len(partial.Results), len(partial.Errors), len(items))
+	}
+	if partial.FailedCount != len(failed) || partial.SuccessCount != len(items)-len(failed) {
+		t.Errorf("FailedCount=%d SuccessCount=%d, want %d and %d",
+			partial.FailedCount, partial.SuccessCount, len(failed), len(items)-len(failed))
+	}
+	for i, item := range items {
+		if failed[i] {
+			if !wantErr(partial.Errors[i]) {
+				t.Errorf("item %d (input %d): unexpected error %q", i, item, partial.Errors[i])
+			}
+			continue
+		}
+		if partial.Errors[i] != "" {
+			t.Errorf("item %d (input %d) failed: %s", i, item, partial.Errors[i])
+			continue
+		}
+		var got int
+		if err := json.Unmarshal(partial.Results[i], &got); err != nil || got != item*2 {
+			t.Errorf("item %d (input %d) = %s (%v), want %d", i, item, partial.Results[i], err, item*2)
+		}
+	}
+}
+
+// TestAjiMapDeadWorker verifies that a worker process that dies without
+// writing a status is detected through ECS: Map returns BurstPartialError with
+// the dead chunk's items failed ("ECS task stopped: ...") instead of hanging.
+func TestAjiMapDeadWorker(t *testing.T) {
+	requireE2E(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	defer cancel()
+
+	workerBin := getWorkerBinary(t)
+	// 8 items on 4 workers: chunks of 2, so item 3 takes down the chunk
+	// holding items 2 and 3.
+	items := []int{0, 1, 2, 3, 4, 5, 6, 7}
+	start := time.Now()
+	_, err := aji.Map(ctx, items, exitOnThree,
+		aji.WithWorkers(4),
+		aji.WithCPU(1),
+		aji.WithMemory(2),
+		aji.WithWorkerBinaryPath(workerBin),
+		// Backstop only: detection should take a few minutes at most
+		// (task start, exit, STOPPED, then the next 15 s ECS check).
+		aji.WithTimeout(10*time.Minute),
+	)
+	elapsed := time.Since(start).Round(time.Second)
+	var timeout *aji.BurstTimeoutError
+	if errors.As(err, &timeout) {
+		t.Fatalf("Map timed out after %s; the dead worker was not detected: %v", elapsed, err)
+	}
+	t.Logf("Map returned after %s: %v", elapsed, err)
+
+	checkPartial(t, err, items, map[int]bool{2: true, 3: true}, func(e string) bool {
+		return strings.Contains(e, "ECS task stopped")
+	})
+	var partial *aji.BurstPartialError
+	if errors.As(err, &partial) && len(partial.Errors) > 3 {
+		t.Logf("dead chunk error: %s", partial.Errors[3])
+	}
+}
+
+// TestAjiMapPanickingItem verifies that a panic in the registered function
+// fails only that item, with an error starting "panic:".
+func TestAjiMapPanickingItem(t *testing.T) {
+	requireE2E(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	defer cancel()
+
+	workerBin := getWorkerBinary(t)
+	items := []int{0, 1, 2, 3, 4, 5}
+	_, err := aji.Map(ctx, items, panicOnThree,
+		aji.WithWorkers(2),
+		aji.WithWorkerBinaryPath(workerBin),
+		aji.WithTimeout(10*time.Minute),
+	)
+	var timeout *aji.BurstTimeoutError
+	if errors.As(err, &timeout) {
+		t.Fatalf("Map timed out: %v", err)
+	}
+	checkPartial(t, err, items, map[int]bool{3: true}, func(e string) bool {
+		return strings.HasPrefix(e, "panic:")
+	})
 }
 
 // TestAjiLarger exercises chunking with more items than workers.
