@@ -263,7 +263,7 @@ func (c *ECSClient) RegisterTaskDefinition(
 				LogConfiguration: &types.LogConfiguration{
 					LogDriver: types.LogDriverAwslogs,
 					Options: map[string]string{
-						"awslogs-group":         "/burst/workers",
+						"awslogs-group":         WorkerLogGroup,
 						"awslogs-region":        c.region,
 						"awslogs-stream-prefix": "burst",
 						"awslogs-create-group":  "true",

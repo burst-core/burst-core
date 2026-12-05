@@ -75,11 +75,22 @@ choose any name with `--bucket`.
 
 ECR repository: burst-workers-{lang}     # One per language
 ECS cluster: burst-cluster
+CloudWatch Logs group: /burst/workers    # Worker container output; 30-day retention
 IAM roles:
-  burst-execution-role                   # ECS task execution (ECR pull, CloudWatch)
+  burst-execution-role                   # ECS task execution (ECR pull, CloudWatch Logs)
   burst-task-role                        # Task S3 access
 VPC: default VPC, public subnets         # Configurable
 ```
+
+Worker task definitions send container output to `/burst/workers` with the
+`awslogs` driver (stream prefix `burst`). `burst-core setup` creates the group
+and, if it has no retention policy, sets 30 days. A retention the user has set
+is kept. `burst-execution-role` gets the managed
+`AmazonECSTaskExecutionRolePolicy` and two inline policies: `burst-ecr-pull`
+(ECR pulls from `burst-workers-*`) and `burst-logs` (`logs:CreateLogGroup` on
+`arn:aws:logs:*:{account}:log-group:/burst/workers*`). The second lets the
+driver recreate the group (`awslogs-create-group`) if it is deleted.
+`burst-core teardown --force` deletes the group.
 
 ### IAM Permissions Required by Caller
 
@@ -91,6 +102,10 @@ The AWS identity running `burst-core setup` needs:
 - `s3:CreateBucket`, `s3:PutBucketPolicy`
 - `ec2:DescribeVpcs`, `ec2:DescribeSubnets`, `ec2:DescribeSecurityGroups`
 - `servicequotas:GetServiceQuota`
+- `logs:CreateLogGroup`, `logs:PutRetentionPolicy`, `logs:DescribeLogGroups`
+
+`burst-core status` also needs `logs:DescribeLogGroups`, and
+`burst-core teardown` needs `logs:DeleteLogGroup`.
 
 The identity that runs aji's `Map`, `MapTolerant` or `Collect` also needs
 `ecs:ListTasks` and `ecs:DescribeTasks`. aji uses them to find workers whose

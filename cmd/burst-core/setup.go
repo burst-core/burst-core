@@ -104,7 +104,15 @@ func runSetup(cmd *cobra.Command, args []string) {
 	}
 	fmt.Printf("  %s  %s: burst-cluster (ACTIVE)\n", check(), label("ECS cluster"))
 
-	// Step 5: Fargate quota
+	// Step 5: worker log group, with a retention so worker logs expire
+	logsClient := internalaws.NewLogsClient(cfg)
+	logGroup, err := logsClient.EnsureLogGroup(ctx, internalaws.WorkerLogGroup, internalaws.WorkerLogRetentionDays)
+	if err != nil {
+		exitWithCode(3, fmt.Sprintf("%s  %s: %v", cross(), label("CloudWatch log group"), err))
+	}
+	fmt.Printf("  %s  %s: %s (%s)\n", check(), label("CloudWatch log group"), internalaws.WorkerLogGroup, logGroupSetupState(logGroup))
+
+	// Step 6: Fargate quota
 	quotaClient := internalaws.NewQuotaClient(cfg)
 	quota, err := quotaClient.GetFargateOnDemandVCPUQuota(ctx)
 	switch classifyQuotaErr(err) {
@@ -116,7 +124,7 @@ func runSetup(cmd *cobra.Command, args []string) {
 		fmt.Printf("  %s  %s: %.0f vCPUs on-demand\n", check(), label("Fargate quota"), quota)
 	}
 
-	// Step 6: write config
+	// Step 7: write config
 	ecrBase := fmt.Sprintf("%s.dkr.ecr.%s.amazonaws.com", identity.AccountID, region)
 	cfg2 := config.DefaultConfig()
 	cfg2.Region = region
