@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
@@ -29,29 +30,40 @@ func newTeardownCmd() *cobra.Command {
 }
 
 func runTeardown(ctx context.Context) {
-	// Load config to get resource names; fall back to flag-derived names if absent.
-	cfg, cfgErr := config.Load()
-
 	awsCfg, err := loadAWSConfig(ctx)
 	if err != nil {
 		exitWithCode(3, fmt.Sprintf("loading AWS config: %v", err))
 	}
 
 	region := awsCfg.Region
-	bucketName := rootFlags.bucket
-	if bucketName == "" {
-		if cfgErr == nil {
-			bucketName = cfg.S3Bucket
-		} else {
-			bucketName = "burst-" + region
-		}
+	if region == "" {
+		exitWithCode(2, "region is required — set AWS_REGION, use --region, or configure a default region")
 	}
 
-	// Get account ID for ECR/IAM clients
+	// Get account ID for the default bucket name and the ECR/IAM clients
 	stsClient := internalaws.NewSTSClient(awsCfg)
 	identity, err := stsClient.GetCallerIdentity(ctx)
 	if err != nil {
 		exitWithCode(3, fmt.Sprintf("validating AWS credentials: %v", err))
+	}
+
+	// Same bucket precedence as setup: --bucket, then the config's s3_bucket
+	// if its region matches, then burst-{account}-{region}.
+	existing, cfgErr := config.Load()
+	if cfgErr != nil {
+		if !errors.Is(cfgErr, config.ErrNotFound) {
+			fmt.Fprintf(os.Stderr, "warning: ignoring unreadable config: %v\n", cfgErr)
+		}
+		existing = nil
+	}
+	bucketName, _, err := config.ResolveBucket(rootFlags.bucket, existing, region, identity.AccountID)
+	if err != nil {
+		exitWithCode(2, fmt.Sprintf("S3 bucket: %v", err))
+	}
+	if existing != nil && existing.Region != region && existing.S3Bucket != "" && existing.S3Bucket != bucketName {
+		fmt.Fprintf(os.Stderr, "warning: config is for region %s; its bucket %s will not be deleted "+
+			"(to delete it: burst-core teardown --force --region %s --bucket %s)\n",
+			existing.Region, existing.S3Bucket, existing.Region, existing.S3Bucket)
 	}
 
 	var errs []error
@@ -109,9 +121,14 @@ func runTeardown(ctx context.Context) {
 		fmt.Printf("  %s  IAM roles deleted: burst-execution-role, burst-task-role\n", check())
 	}
 
-	// Step 5: S3 bucket
+	// Step 5: S3 bucket. Only empty and delete a bucket this account owns.
 	s3Client := internalaws.NewS3Client(awsCfg)
-	if err := s3Client.EmptyAndDeleteBucket(ctx, bucketName); err != nil {
+	if owned, err := s3Client.BucketExistsOwnedBy(ctx, bucketName, identity.AccountID); err != nil {
+		errs = append(errs, err)
+		fmt.Printf("  %s  S3 bucket: %v\n", cross(), err)
+	} else if !owned {
+		fmt.Printf("  %s  S3 bucket not found: %s\n", check(), bucketName)
+	} else if err := s3Client.EmptyAndDeleteBucket(ctx, bucketName); err != nil {
 		errs = append(errs, err)
 		fmt.Printf("  %s  S3 bucket: %v\n", cross(), err)
 	} else {
