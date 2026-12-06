@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "burst-core: AWS cloud bursting CLI and shared backend for the burst family"
 type: software
-version: 0.4.1
-date-released: 2026-06-07
+version: 0.4.2
+date-released: 2026-12-06
 license: Apache-2.0
 repository-code: "https://github.com/scttfrdmn/burst-core"
 url: "https://burst-core.dev"

@@ -15,7 +15,7 @@ import (
 )
 
 // version is the aji library version, embedded in session manifests.
-const version = "0.4.1"
+const version = "0.4.2"
 
 // Result holds a single item's outcome from MapTolerant.
 // Err is nil on success; Value is the zero value when Err is non-nil.
