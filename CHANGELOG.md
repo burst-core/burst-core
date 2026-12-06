@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `docs/install`, the script behind `curl -fsSL https://burst-core.dev/install | sh` ([#82](https://github.com/burst-core/burst-core/issues/82)). It installs the latest release, or `BURST_VERSION`, for macOS or Linux on amd64 or arm64 into `$HOME/.local/bin`, or `BURST_INSTALL_DIR`. It finds the latest release from the `releases/latest` redirect, without an API call, and refuses to install an archive whose SHA-256 doesn't match the release's `checksums.txt`. On other platforms it points to the releases page.
 
+### Fixed
+- `burst-core setup` no longer discards the user's settings when it rewrites `~/.burst/config.json` ([#63](https://github.com/burst-core/burst-core/issues/63)). It used to rebuild the file from the defaults on every run, so re-running setup (after an upgrade, or to repair a resource) silently reset `max_cost_per_job`, the cost guard behind `BurstCostLimitError`, along with `default_cpu`, `default_memory_gb`, `default_workers`, `cost_alert_threshold`, `backend` and `spot`. Setup now replaces only the fields it provisions (`region`, `s3_bucket`, `ecs_cluster`, `ecr_base_uri`, `execution_role_arn`, `task_role_arn`), keeps everything else, also when the region changes, and says so. Keys that burst-core has no field for, such as another library's settings, are written back unchanged after the known fields. With `--bucket`, an unreadable config is still replaced with the defaults, and setup now prints that it is doing so.
+
 ## [0.4.2] - 2026-12-06
 
 ### Added
