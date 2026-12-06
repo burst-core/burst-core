@@ -1,0 +1,91 @@
+site_name: burst-core
+site_description: Cloud bursting for every language, in your own AWS account
+site_url: https://burst-core.dev/
+repo_url: https://github.com/burst-core/burst-core
+repo_name: burst-core/burst-core
+
+copyright: >
+  Copyright &copy; 2026 Scott Friedman &middot; Apache-2.0.
+  burst-core is an independent open-source project &mdash; not sponsored by,
+  endorsed by, or affiliated with Amazon or AWS. See the
+  <a href="/disclaimer/">full disclaimer</a>.
+
+theme:
+  name: material
+  custom_dir: overrides
+  font:
+    text: Atkinson Hyperlegible
+    code: Atkinson Hyperlegible Mono
+  palette:
+    scheme: default
+    primary: indigo
+  features:
+    - content.code.copy
+    - navigation.sections
+    - navigation.tabs
+    - navigation.indexes
+
+hooks:
+  # Fills [[version:NAME]] tokens at build time from each library's latest
+  # release, so the version table can't go stale.
+  - hooks/versions.py
+
+plugins:
+  - search
+  # monorepo composes each library's own mkdocs.yml into this site under its
+  # own path (e.g. burst-core.dev/adder/). The library repos are cloned into
+  # the gitignored sibling directories (adder/, stet/, ...) by docs.yml before
+  # this plugin runs.
+  - monorepo
+
+nav:
+  - Home: index.md
+  - Why burst-core: why.md
+  - Getting started:
+      - Installation: installation.md
+      - Setup: setup.md
+      - Teardown: teardown.md
+  - burst-core:
+      - burst-core/index.md
+      - Architecture: burst-core/architecture.md
+      - Changelog: burst-core/changelog.md
+  - Libraries:
+      - aji (Go):
+          - aji/index.md
+          - Quickstart: aji/quickstart.md
+          - API reference: aji/api.md
+          - Detached sessions: aji/sessions.md
+          - Worker mode: aji/worker-mode.md
+      # Each library moves to "!include ./<dir>/mkdocs.yml" once its repo has
+      # a mkdocs.yml and docs/ (one issue per library repo, see #81).
+      - adder (Python): https://github.com/scttfrdmn/adder
+      - stet (TypeScript): https://github.com/scttfrdmn/stet
+      - Fatou.jl (Julia): https://github.com/scttfrdmn/Fatou.jl
+      - staRburst (R): https://starburst.ing
+      - ferro (Rust): https://github.com/scttfrdmn/ferro
+      - kopi (Java / Scala): https://github.com/scttfrdmn/kopi
+      - tacet (.NET): https://github.com/scttfrdmn/tacet
+  - Contributing: contributing.md
+  - Disclaimer: disclaimer.md
+
+markdown_extensions:
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        # Mermaid diagrams in fenced code blocks: ```mermaid ... ```
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  # Lets pages include ARCHITECTURE.md and CHANGELOG.md from the repo root
+  # instead of copying them: --8<-- "ARCHITECTURE.md"
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - admonition
+  - tables
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{#-
+  Go vanity import path: burst-core.dev/burst-core -> github.com/burst-core/burst-core.
+
+  The tags go on every page. Material's 404.html extends this template too, and
+  `go get` reads go-import tags from the body of a non-200 response
+  (cmd/go/internal/vcs metaImportsForPrefix), so every package path such as
+  burst-core.dev/burst-core/aji resolves without a page of its own.
+-#}
+{% block extrahead %}
+  <meta name="go-import" content="burst-core.dev/burst-core git https://github.com/burst-core/burst-core">
+  <meta name="go-source" content="burst-core.dev/burst-core https://github.com/burst-core/burst-core https://github.com/burst-core/burst-core/tree/main{/dir} https://github.com/burst-core/burst-core/blob/main{/dir}/{file}#L{line}">
+{% endblock %}

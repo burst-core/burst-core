@@ -9,9 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `docs/install`, the script behind `curl -fsSL https://burst-core.dev/install | sh` ([#82](https://github.com/burst-core/burst-core/issues/82)). It installs the latest release, or `BURST_VERSION`, for macOS or Linux on amd64 or arm64 into `$HOME/.local/bin`, or `BURST_INSTALL_DIR`. It finds the latest release from the `releases/latest` redirect, without an API call, and refuses to install an archive whose SHA-256 doesn't match the release's `checksums.txt`. On other platforms it points to the releases page.
+- The burst-core.dev site ([#81](https://github.com/burst-core/burst-core/issues/81)), built with MkDocs Material from `mkdocs.yml`, `docs/`, `overrides/` and `hooks/`. It has a family landing page, installation, setup and teardown guides, a CLI reference, aji pages, and ARCHITECTURE.md and this changelog, included at build time rather than copied. Each library's own `mkdocs.yml` and `docs/` will be composed under `burst-core.dev/<library>/` with `mkdocs-monorepo-plugin`; until a library has them, its entry links to its repository. `.github/workflows/docs.yml` builds pull requests with `mkdocs build --strict` and deploys `main` to the `gh-pages` branch on every push, daily, on manual dispatch and on a `subproject-updated` repository dispatch.
+- Every page, including the 404 page, carries the `go-import` and `go-source` meta tags for `burst-core.dev/burst-core`, so the vanity import path resolves once the module moves to it (#37).
+- `make docs` (`mkdocs build --strict`) and `make docs-serve`
 
 ### Changed
 - The repository moved to [github.com/burst-core/burst-core](https://github.com/burst-core/burst-core) ([#37](https://github.com/burst-core/burst-core/issues/37)). GitHub redirects the old URLs. The Go module path is still `github.com/scttfrdmn/burst-core` and keeps resolving through the redirect; it changes to `burst-core.dev/burst-core` in a later release. Releases are now published to the new repository (`.goreleaser.yaml` `release.github.owner`), and README, CITATION.cff and CHANGELOG links point at it.
+- README: a Docs badge, and the library table lists only install commands that work today. Only staRburst is on its registry; the README had `pip install adder-burst`, `npm install stet`, `install.packages("staRburst")`, `cargo add ferro` (an unrelated crate), and kopi and tacet registry coordinates that don't resolve.
 
 ## [0.4.2] - 2026-12-06
 
