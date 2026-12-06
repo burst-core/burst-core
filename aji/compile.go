@@ -221,7 +221,10 @@ ENTRYPOINT ["/worker", "--aji-worker"]
 // already has the tag for the right platform; an image under the tag that
 // lacks the platform is rebuilt and the tag overwritten (burst-workers-*
 // repositories have mutable tags).
-func buildAndPushWorkerImage(ctx context.Context, ecrc workerRegistry, img workerImage, w io.Writer) (string, error) {
+//
+// A binary that is already linux/{arch} is copied in as it is. Any other is
+// rebuilt from source with buildFromSource; sourceDir is WithSourceDir.
+func buildAndPushWorkerImage(ctx context.Context, ecrc workerRegistry, img workerImage, sourceDir string, w io.Writer) (string, error) {
 	binaryPath, arch := img.binaryPath, img.arch
 	imageURI := img.uri(ecrc.BaseURI())
 
@@ -237,10 +240,6 @@ func buildAndPushWorkerImage(ctx context.Context, ecrc workerRegistry, img worke
 			wrongPlatformCause(img, platforms), img.platform())
 	}
 
-	if _, err := ecrc.CreateRepository(ctx, workerRepo); err != nil {
-		return "", fmt.Errorf("creating ECR repository: %w", err)
-	}
-
 	tmpDir, err := os.MkdirTemp("", "aji-docker-*")
 	if err != nil {
 		return "", fmt.Errorf("creating temp dir: %w", err)
@@ -249,21 +248,22 @@ func buildAndPushWorkerImage(ctx context.Context, ecrc workerRegistry, img worke
 
 	// If binaryPath already points at a linux/{arch} binary (e.g. from go test -c
 	// with GOOS=linux), copy it directly; otherwise cross-compile from source.
+	// Either way before anything is created in ECR.
 	workerBin := filepath.Join(tmpDir, workerBinaryName)
 	if isPrebuiltForArch(binaryPath, arch) {
 		fmt.Fprintf(w, "[aji] Using pre-built linux/%s binary: %s\n", arch, binaryPath)
 		if err := copyFile(binaryPath, workerBin); err != nil {
 			return "", fmt.Errorf("copying pre-built binary: %w", err)
 		}
-	} else {
-		pkgDir := filepath.Dir(binaryPath)
-		fmt.Fprintf(w, "[aji] Cross-compiling worker binary for linux/%s...\n", arch)
-		if err := BuildWorkerBinary(ctx, pkgDir, workerBin, arch); err != nil {
-			return "", err
-		}
+	} else if err := buildFromSource(ctx, binaryPath, sourceDir, workerBin, arch, w); err != nil {
+		return "", err
 	}
 	if err := os.Chmod(workerBin, 0755); err != nil {
 		return "", fmt.Errorf("chmod worker binary: %w", err)
+	}
+
+	if _, err := ecrc.CreateRepository(ctx, workerRepo); err != nil {
+		return "", fmt.Errorf("creating ECR repository: %w", err)
 	}
 
 	// Write Dockerfile

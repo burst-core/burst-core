@@ -9,9 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `docs/install`, the script behind `curl -fsSL https://burst-core.dev/install | sh` ([#82](https://github.com/burst-core/burst-core/issues/82)). It installs the latest release, or `BURST_VERSION`, for macOS or Linux on amd64 or arm64 into `$HOME/.local/bin`, or `BURST_INSTALL_DIR`. It finds the latest release from the `releases/latest` redirect, without an API call, and refuses to install an archive whose SHA-256 doesn't match the release's `checksums.txt`. On other platforms it points to the releases page.
+- aji: `WithSourceDir(dir)`, a `SetupOption` that names a directory of the main package's module for `Setup` to cross-compile in ([#49](https://github.com/burst-core/burst-core/issues/49))
 
 ### Changed
 - The repository moved to [github.com/burst-core/burst-core](https://github.com/burst-core/burst-core) ([#37](https://github.com/burst-core/burst-core/issues/37)). GitHub redirects the old URLs. The Go module path is still `github.com/scttfrdmn/burst-core` and keeps resolving through the redirect; it changes to `burst-core.dev/burst-core` in a later release. Releases are now published to the new repository (`.goreleaser.yaml` `release.github.owner`), and README, CITATION.cff and CHANGELOG links point at it.
+
+### Fixed
+- aji: `Setup` works under `go run .`, `go install` and `go build -o bin/app ./cmd/app` ([#49](https://github.com/burst-core/burst-core/issues/49)):
+  - **Before:** `Setup` ran `go build .` in the running binary's directory, which only works when the binary sits next to its source. Anywhere else it failed with a raw `go build` error, or built some other main package that happened to be in that directory.
+  - **Now:** `Setup` reads the main package's import path from the binary's build info and runs `go build <package>` with `GOOS=linux`, `CGO_ENABLED=0` and the binary's `-tags`. It builds in the working directory, or else in the binary's directory (the case that already worked), once `go list` confirms that the package resolves there to the main module's local source. The new `WithSourceDir` option names another directory.
+  - **When there is nothing to build from**, `Setup` returns a `BurstSetupError` that suggests `WithSourceDir`, or `WithBinaryPath` together with the `GOOS=linux go build` (or `go test -c`) command to run. That covers a binary with no source at hand, one built with `go run main.go`, a test binary, and a missing go toolchain.
+  - The worker binary is now built before the ECR repository is created.
 
 ## [0.4.2] - 2026-12-06
 

@@ -555,12 +555,21 @@ type SetupOption func(*setupOptions)
 type setupOptions struct {
 	BinaryPath string // explicit binary path; overrides cross-compilation
 	Arch       string // "amd64" (default) or "arm64" (Graviton)
+	SourceDir  string // a directory of the main package's module, to build in
 }
 
 // WithBinaryPath provides an explicit pre-built linux binary instead of
 // cross-compiling the current package.
 func WithBinaryPath(p string) SetupOption {
 	return func(o *setupOptions) { o.BinaryPath = p }
+}
+
+// WithSourceDir names a directory of the main package's module (the one
+// with its go.mod, or any directory below it) for Setup to cross-compile
+// in, when neither the working directory nor the binary's directory is in
+// that module.
+func WithSourceDir(dir string) SetupOption {
+	return func(o *setupOptions) { o.SourceDir = dir }
 }
 
 // WithSetupArch sets the CPU architecture for the worker image.
@@ -575,6 +584,26 @@ func WithSetupArch(arch string) SetupOption {
 // Idempotent: it skips the build if ECR already has that tag for that
 // platform. An image under the tag that was built for another platform, as
 // earlier versions did on Apple Silicon, is rebuilt and the tag overwritten.
+//
+// The binary is the running executable, or WithBinaryPath. If it already is a
+// linux binary for the architecture, Setup uses it as it is. Otherwise Setup
+// rebuilds its main package, whose import path it reads from the binary's
+// build info, with GOOS=linux, CGO_ENABLED=0 and the binary's build tags. The
+// build runs in the working directory, or else in the binary's directory,
+// whichever is in that package's module; WithSourceDir names another. So
+// these work, run from anywhere in the module:
+//
+//   - go run . (not go run main.go)
+//   - go install, or go build -o bin/app ./cmd/app
+//   - a binary built in its package directory, which also works from elsewhere
+//
+// A binary whose source is not at hand, such as one deployed to /usr/local/bin
+// or into a container, one built from a list of files, a test binary, or a
+// machine without the go toolchain gives BurstSetupError. Build a linux binary
+// yourself (GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o worker ./cmd/app,
+// or go test -c for tests) and pass it with WithBinaryPath; a Map from a
+// different binary must then name it with WithWorkerBinaryPath to find the
+// image.
 //
 // Must be called once before using Map() in production. Safe to call multiple times.
 func Setup(ctx context.Context, opts ...SetupOption) error {
@@ -601,7 +630,7 @@ func Setup(ctx context.Context, opts ...SetupOption) error {
 	accountID := extractAccountID(cfg.ECRBaseURI)
 	ecrc := internalaws.NewECRClient(awsCfg, accountID)
 
-	imageURI, err := buildAndPushWorkerImage(ctx, ecrc, img, os.Stderr)
+	imageURI, err := buildAndPushWorkerImage(ctx, ecrc, img, so.SourceDir, os.Stderr)
 	if err != nil {
 		return err
 	}
