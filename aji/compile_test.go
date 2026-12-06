@@ -181,6 +181,21 @@ func TestWorkerSourceBuild(t *testing.T) {
 	})
 }
 
+// buildHostBinary builds the test module's cmd/app at exe, standing in for
+// the user's program. It is built for darwin/arm64 so that it is never a
+// linux binary, which Setup would copy instead of cross-compiling, whatever
+// the host is.
+func buildHostBinary(t *testing.T, root, exe string) string {
+	t.Helper()
+	build := exec.CommandContext(context.Background(), "go", "build", "-o", exe, "./cmd/app")
+	build.Dir = root
+	build.Env = append(os.Environ(), "GOOS=darwin", "GOARCH=arm64", "CGO_ENABLED=0")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("building the host binary: %v\n%s", err, out)
+	}
+	return exe
+}
+
 // TestBuildAndPushWorkerImage_goRunBinary reproduces #49: the running
 // binary sits in a directory with no Go files, as with go run or go
 // install, and Setup runs in the module. Setup used to run go build in the
@@ -191,12 +206,7 @@ func TestBuildAndPushWorkerImage_goRunBinary(t *testing.T) {
 		t.Skip("uses a shell-script fake docker")
 	}
 	root := writeTestModule(t, false)
-	exe := filepath.Join(t.TempDir(), "exe", "app")
-	build := exec.CommandContext(context.Background(), "go", "build", "-o", exe, "./cmd/app")
-	build.Dir = root
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("building the host binary: %v\n%s", err, out)
-	}
+	exe := buildHostBinary(t, root, filepath.Join(t.TempDir(), "exe", "app"))
 	if bi, err := buildinfo.ReadFile(exe); err != nil || bi.Path != testModule+"/cmd/app" {
 		t.Fatalf("build info of %s: %v, %v", exe, bi, err)
 	}
@@ -234,12 +244,7 @@ func TestBuildAndPushWorkerImage_noSource(t *testing.T) {
 		t.Skip("uses a shell-script fake docker")
 	}
 	root := writeTestModule(t, false)
-	exe := filepath.Join(t.TempDir(), "bin", "app")
-	build := exec.CommandContext(context.Background(), "go", "build", "-o", exe, "./cmd/app")
-	build.Dir = root
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("building the host binary: %v\n%s", err, out)
-	}
+	exe := buildHostBinary(t, root, filepath.Join(t.TempDir(), "bin", "app"))
 	dockerDir := t.TempDir()
 	logPath, _ := fakeContainerCLI(t, dockerDir, "docker", false)
 	t.Setenv("PATH", dockerDir+string(os.PathListSeparator)+os.Getenv("PATH"))
