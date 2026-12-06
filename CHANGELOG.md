@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-06
+
 ### Added
 - `LICENSE` (Apache License 2.0), `CITATION.cff` and `CLAUDE.md`
 - README: command list and development section
@@ -22,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ARCHITECTURE.md: S3 paths are written `s3://{bucket}/...`, where `{bucket}` is the config's `s3_bucket`; clients must read it from the config and never derive it from the account or region
 
 ### Fixed
-- aji's `version` constant, written to session manifests as the library version, is now 0.4.1 to match the latest tag; it had stayed at 0.1.0
+- aji's `version` constant, written to session manifests as the library version, had stayed at 0.1.0; it now tracks the release (0.4.2)
 - All golangci-lint v2 findings (gofmt, noctx, staticcheck QF1003/ST1005, unused)
 - `burst-core setup` fails with a `BurstSetupError` that suggests `--bucket <unique-name>` when the bucket name belongs to another AWS account: `BucketAlreadyExists` from `CreateBucket` is handled, and an existing bucket, including one reused from config, is checked with `HeadBucket` and `ExpectedBucketOwner` before setup uses it. `teardown` makes the same check before it empties a bucket.
 - Re-running `burst-core setup` with a different bucket left `burst-task-role`'s inline S3 policy scoped to the old bucket, so workers got AccessDenied. Setup now puts the inline policies (`burst-s3-access`, `burst-ecr-pull`) on every run, whether or not the roles already exist.
@@ -148,7 +150,8 @@ Never tagged; these changes first shipped in [0.4.1].
 - `internal/aws`: `QuotaClient` — Fargate on-demand and Spot vCPU quota lookup
 - `internal/cost`: `EstimateCost`, `EstimateCostPerHour`, and all canonical display format functions matching ARCHITECTURE.md exactly
 
-[Unreleased]: https://github.com/scttfrdmn/burst-core/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/scttfrdmn/burst-core/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/scttfrdmn/burst-core/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/scttfrdmn/burst-core/compare/v0.3.0...v0.4.1
 [0.4.0]: https://github.com/scttfrdmn/burst-core/compare/v0.3.0...4b4ccd675859c7f78d09c6197a6cc92e5f742719
 [0.3.0]: https://github.com/scttfrdmn/burst-core/compare/v0.2.0...v0.3.0
