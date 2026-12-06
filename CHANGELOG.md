@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `docs/install`, the script behind `curl -fsSL https://burst-core.dev/install | sh` ([#82](https://github.com/burst-core/burst-core/issues/82)). It installs the latest release, or `BURST_VERSION`, for macOS or Linux on amd64 or arm64 into `$HOME/.local/bin`, or `BURST_INSTALL_DIR`. It finds the latest release from the `releases/latest` redirect, without an API call, and refuses to install an archive whose SHA-256 doesn't match the release's `checksums.txt`. On other platforms it points to the releases page.
 
+### Fixed
+- aji: functions registered with `RegisterSimple` can be mapped, and closures and method values no longer share a registry entry ([#85](https://github.com/burst-core/burst-core/issues/85)):
+  - `RegisterSimple` returns the registered function, wrapped as `func(T) (U, error)`; pass that to `Map`, `MapTolerant`, `Submit`, `PoolMap` or `PoolMapTolerant`. Each returned function is found by its value, so `RegisterSimple` functions with the same types no longer all map to the last one registered.
+  - `Register` panics if its function shares its code pointer with a different function registered under another name. Closures created from one function literal, and method values of one method, share one; `Map` used to send the last name registered, so the workers ran the wrong function. Top-level functions are unaffected, including one function registered under several names (`Map` uses the last).
+  - Registering a name again with another function unregisters the old one, which used to keep mapping to the name and run the new function. `Register` and `RegisterSimple` panic on a nil function.
+
 ## [0.4.2] - 2026-12-06
 
 ### Added
