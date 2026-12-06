@@ -39,6 +39,12 @@ type options struct {
 	Timeout    time.Duration
 	Arch       string // "amd64" (default) or "arm64" (Graviton — ~20% cheaper)
 	BinaryPath string // override binary path for env hash (e.g. pre-built linux binary)
+
+	// spotSet, maxCostSet and costAlertSet say that Spot, MaxCost and
+	// CostAlert are set, by WithSpot, WithMaxCost and WithCostAlert or by an
+	// earlier applyConfig, so the config does not replace an explicit false
+	// or 0.
+	spotSet, maxCostSet, costAlertSet bool
 }
 
 // Option is a functional option for Map, Pool, and Session.
@@ -57,13 +63,20 @@ func WithMemory(gb int) Option { return func(o *options) { o.MemoryGB = gb } }
 func WithBackend(b string) Option { return func(o *options) { o.Backend = b } }
 
 // WithSpot enables Fargate Spot for lower cost (with possible interruption).
-func WithSpot(spot bool) Option { return func(o *options) { o.Spot = spot } }
+// WithSpot(false) runs on-demand even if the config sets "spot": true.
+func WithSpot(spot bool) Option { return func(o *options) { o.Spot, o.spotSet = spot, true } }
 
 // WithMaxCost sets a maximum cost ceiling in USD. Map returns BurstCostLimitError if exceeded.
-func WithMaxCost(usd float64) Option { return func(o *options) { o.MaxCost = usd } }
+// WithMaxCost(0) means no limit, even if the config sets max_cost_per_job.
+func WithMaxCost(usd float64) Option {
+	return func(o *options) { o.MaxCost, o.maxCostSet = usd, true }
+}
 
 // WithCostAlert sets a cost alert threshold in USD. A warning is printed if exceeded.
-func WithCostAlert(usd float64) Option { return func(o *options) { o.CostAlert = usd } }
+// WithCostAlert(0) means no alert, even if the config sets cost_alert_threshold.
+func WithCostAlert(usd float64) Option {
+	return func(o *options) { o.CostAlert, o.costAlertSet = usd, true }
+}
 
 // WithRegion overrides the AWS region from ~/.burst/config.json.
 func WithRegion(r string) Option { return func(o *options) { o.Region = r } }
@@ -123,14 +136,16 @@ func applyConfig(o *options) (*internalconfig.Config, error) {
 	if o.Backend == "" {
 		o.Backend = cfg.Backend
 	}
-	if !o.Spot {
-		o.Spot = cfg.Spot
+	// For these, false and 0 are values a caller can choose, so whether the
+	// option was set decides, not the zero value.
+	if !o.spotSet {
+		o.Spot, o.spotSet = cfg.Spot, true
 	}
-	if o.MaxCost == 0 {
-		o.MaxCost = cfg.MaxCostPerJob
+	if !o.maxCostSet {
+		o.MaxCost, o.maxCostSet = cfg.MaxCostPerJob, true
 	}
-	if o.CostAlert == 0 {
-		o.CostAlert = cfg.CostAlertThreshold
+	if !o.costAlertSet {
+		o.CostAlert, o.costAlertSet = cfg.CostAlertThreshold, true
 	}
 	if o.Region == "" {
 		o.Region = cfg.Region

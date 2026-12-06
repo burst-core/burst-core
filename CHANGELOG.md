@@ -10,6 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `docs/install`, the script behind `curl -fsSL https://burst-core.dev/install | sh` ([#82](https://github.com/burst-core/burst-core/issues/82)). It installs the latest release, or `BURST_VERSION`, for macOS or Linux on amd64 or arm64 into `$HOME/.local/bin`, or `BURST_INSTALL_DIR`. It finds the latest release from the `releases/latest` redirect, without an API call, and refuses to install an archive whose SHA-256 doesn't match the release's `checksums.txt`. On other platforms it points to the releases page.
 
+### Fixed
+- aji: small correctness fixes ([#53](https://github.com/burst-core/burst-core/issues/53)):
+  - `WithSpot(false)`, `WithMaxCost(0)` and `WithCostAlert(0)` override `spot`, `max_cost_per_job` and `cost_alert_threshold` in `~/.burst/config.json`. An explicit false or 0 used to look unset, so the config won, and a limit set in the config could not be turned off for one call.
+  - `PoolMap` and `PoolMapTolerant` run with all of the pool's options. They used to drop `WithArch` and `WithWorkerBinaryPath`, so they looked up the amd64 image of the running binary, and a pool's `WithMaxCost(0)` or `WithCostAlert(0)`.
+  - The final session manifest of `Map` and `MapTolerant` has status `partial` when some items failed and `failed` when all did, instead of always `complete`. It also records `tasks_complete`, `tasks_failed` and `elapsed_seconds`.
+  - The elapsed time and actual cost count from just before the workers are launched, not from after the launch. The cost is for the tasks launched, one per chunk, not for all the workers allowed when there are fewer items than workers. Per-task ECS run times are still not used (#32).
+  - A Fargate vCPU quota that Service Quotas reports as exactly 0 is a real 0, so `Map`, `MapTolerant` and `Submit` return `BurstQuotaError`. It used to count as unknown. A quota with no value, or one that can't be read, is still unknown.
+  - When `WithTimeout` or the context expires after the session manifest is written (while uploading tasks, launching workers or downloading results), `Map` and `MapTolerant` return `BurstTimeoutError` for the session, as they already did while polling. They used to return a wrapped `context.DeadlineExceeded`.
+  - Worker launch no longer has wave logic. With `fargate_quota_vcpu` set in the config, `Submit` launched in waves and blocked until the first wave finished, although the caller may exit once `Submit` returns. Now, like `Map`, it fits the workers to the Fargate vCPU quota, printing the same warning or returning `BurstQuotaError` before writing anything, and launches every task at once. aji no longer reads `fargate_quota_vcpu`.
+
 ## [0.4.2] - 2026-12-06
 
 ### Added

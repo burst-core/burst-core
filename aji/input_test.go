@@ -274,6 +274,22 @@ func TestQuotaFitsNoWorker(t *testing.T) {
 		_, err := MapTolerant(ctx, items, inputTestDouble, WithWorkers(3), WithCPU(4))
 		check(t, err, calls())
 	})
+	// A quota that reads as exactly 0 is a real 0, not an unknown quota (#53,
+	// found in #74).
+	t.Run("Map, quota 0", func(t *testing.T) {
+		writeTestConfig(t, nil)
+		calls := quotaOnlyAWS(t, 0)
+		_, err := Map(ctx, items, inputTestDouble, WithWorkers(3), WithCPU(4))
+		var qe *BurstQuotaError
+		if !errors.As(err, &qe) || qe.QuotaValue != 0 || qe.ActualWorkers != 0 {
+			t.Fatalf("expected BurstQuotaError for a 0 quota, got %T: %v", err, err)
+		}
+		for _, c := range calls() {
+			if c != "ServiceQuotasV20190624.GetServiceQuota" {
+				t.Errorf("AWS call %q after the quota check failed", c)
+			}
+		}
+	})
 }
 
 func TestAvgChunkSize(t *testing.T) {

@@ -96,6 +96,11 @@ func (s *DetachedSession) Cleanup(ctx context.Context) error {
 // the running binary) and WithArch (default: amd64). If that image is not in ECR it
 // returns BurstSetupError before writing anything to S3.
 //
+// Like Map, Submit runs fewer workers if the Fargate vCPU quota fits fewer than
+// requested, printing a warning, and returns BurstQuotaError before writing
+// anything if it fits none. It launches every task at once and does not wait
+// for any of them.
+//
 // Go's type system does not allow generic methods, so this is a package-level function.
 func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn func(T) (U, error)) (string, error) {
 	if err := validateSerializable(items); err != nil {
@@ -137,8 +142,19 @@ func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn fun
 	}
 	s.imageURI = img.uri(cfg.ECRBaseURI)
 
+	// Quota check, as in Map: fewer workers if the vCPU quota is short, an
+	// error if none fit. Every task is launched at once.
+	quota := fargateVCPUQuota(ctx, internalaws.NewQuotaClient(awsCfg), s.opts.Spot)
+	actualWorkers, err := workersWithinQuota(s.opts.Workers, s.opts.CPU, quota)
+	if err != nil {
+		return "", err
+	}
+	if actualWorkers < s.opts.Workers {
+		printQuotaWarning(os.Stdout, s.opts.Workers, actualWorkers, s.opts.CPU)
+	}
+
 	// Chunk items
-	chunks := chunkItems(items, s.opts.Workers)
+	chunks := chunkItems(items, actualWorkers)
 	s.taskCount = len(chunks)
 	s.chunkCount = len(chunks)
 
@@ -161,7 +177,7 @@ func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn fun
 		EnvHash:          img.envHash,
 		LibraryVersion:   version,
 		WorkersRequested: s.opts.Workers,
-		WorkersActual:    s.opts.Workers,
+		WorkersActual:    actualWorkers,
 		CPU:              s.opts.CPU,
 		MemoryGB:         s.opts.MemoryGB,
 		Backend:          s.opts.Backend,
@@ -193,7 +209,6 @@ func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn fun
 	// Launch workers
 	if err := launchWorkers(ctx, launchOpts{
 		ecsc:             ecsc,
-		s3c:              s3c,
 		imageURI:         s.imageURI,
 		sessionID:        sessionID,
 		bucket:           s.bucket,
@@ -207,7 +222,6 @@ func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn fun
 		subnets:          subnets,
 		securityGroups:   []string{sg},
 		spot:             s.opts.Spot,
-		quotaVCPU:        cfg.FargateQuotaVCPU,
 		arch:             img.arch,
 	}); err != nil {
 		return "", err
