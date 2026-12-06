@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The burst-core.dev site ([#81](https://github.com/burst-core/burst-core/issues/81)), built with MkDocs Material from `mkdocs.yml`, `docs/`, `overrides/` and `hooks/`. It has a family landing page, installation, setup and teardown guides, a CLI reference, aji pages, and ARCHITECTURE.md and this changelog, included at build time rather than copied. Each library's own `mkdocs.yml` and `docs/` will be composed under `burst-core.dev/<library>/` with `mkdocs-monorepo-plugin`; until a library has them, its entry links to its repository. `.github/workflows/docs.yml` builds pull requests with `mkdocs build --strict` and deploys `main` to the `gh-pages` branch on every push, daily, on manual dispatch and on a `subproject-updated` repository dispatch.
+- Every page, including the 404 page, carries the `go-import` and `go-source` meta tags for `burst-core.dev/burst-core`, so the vanity import path resolves once the module moves to it (#37).
+- `make docs` (`mkdocs build --strict`) and `make docs-serve`
+
+### Changed
+- README: a Docs badge, and the library table lists only install commands that work today. Only staRburst is on its registry; the README had `pip install adder-burst`, `npm install stet`, `install.packages("staRburst")`, `cargo add ferro` (an unrelated crate), and kopi and tacet registry coordinates that don't resolve.
+
 ## [0.4.2] - 2026-12-06
 
 ### Added

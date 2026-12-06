@@ -1,5 +1,7 @@
 # burst-core
 
+[![Docs](https://img.shields.io/badge/docs-burst--core.dev-blue)](https://burst-core.dev/)
+
 AWS cloud bursting — Go CLI and shared backend for the [burst family](https://burst-core.dev).
 
 ## Installation
@@ -33,16 +35,18 @@ Global flags: `--region`, `--profile`, `--bucket`, `--json`. Run `burst-core <co
 
 ## Language Libraries
 
+Only staRburst is on its package registry so far; the others install from GitHub or a clone. Each library's page on [burst-core.dev](https://burst-core.dev/) has the details.
+
 | Language | Library | Install |
 |----------|---------|---------|
-| Python | [adder](https://github.com/scttfrdmn/adder) | `pip install adder-burst` |
-| TypeScript / Node.js | [stet](https://github.com/scttfrdmn/stet) | `npm install stet` |
+| Python | [adder](https://github.com/scttfrdmn/adder) | `pip install git+https://github.com/scttfrdmn/adder` |
+| TypeScript / Node.js | [stet](https://github.com/scttfrdmn/stet) | from source (not on npm yet) |
 | Julia | [Fatou.jl](https://github.com/scttfrdmn/Fatou.jl) | `Pkg.add(url="https://github.com/scttfrdmn/Fatou.jl")` |
 | Go | [aji](https://github.com/scttfrdmn/burst-core/tree/main/aji) | `go get github.com/scttfrdmn/burst-core/aji` |
-| R | [staRburst](https://github.com/scttfrdmn/staRburst) | `install.packages("staRburst")` |
-| Rust | [ferro](https://github.com/scttfrdmn/ferro) | `cargo add ferro` |
-| Java / Scala | [kopi](https://github.com/scttfrdmn/kopi) | `implementation 'dev.burstcore:kopi:0.2.0'` |
-| .NET / C# | [tacet](https://github.com/scttfrdmn/tacet) | `dotnet add package Tacet` |
+| R | [staRburst](https://starburst.ing) | `install.packages("starburst")` |
+| Rust | [ferro](https://github.com/scttfrdmn/ferro) | `cargo add --git https://github.com/scttfrdmn/ferro ferro` |
+| Java / Scala | [kopi](https://github.com/scttfrdmn/kopi) | from source (not on Maven Central yet) |
+| .NET / C# | [tacet](https://github.com/scttfrdmn/tacet) | from source (not on NuGet yet) |
 
 ## Documentation
 
