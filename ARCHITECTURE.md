@@ -20,7 +20,7 @@ transparently offloading work to AWS ECS workers.
 
 | Repo | Purpose |
 |---|---|
-| `scttfrdmn/burst-core` | Go CLI, AWS provisioning, worker protocol |
+| `burst-core/burst-core` | Go CLI, AWS provisioning, worker protocol |
 | `burst-core.dev` | Family landing page and documentation |
 
 ---
