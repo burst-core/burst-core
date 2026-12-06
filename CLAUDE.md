@@ -10,7 +10,7 @@ otherwise: no 1.x in tags, CHANGELOG headings, CITATION.cff, docs or defaults.
 
 ## Where status lives
 
-On GitHub only: https://github.com/scttfrdmn/burst-core
+On GitHub only: https://github.com/burst-core/burst-core
 
 - Issues: one per unit of work, labelled by type, priority and scope.
 - Milestones: phases and releases.

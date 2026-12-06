@@ -5,7 +5,7 @@ type: software
 version: 0.4.2
 date-released: 2026-12-06
 license: Apache-2.0
-repository-code: "https://github.com/scttfrdmn/burst-core"
+repository-code: "https://github.com/burst-core/burst-core"
 url: "https://burst-core.dev"
 authors:
   - family-names: Friedman

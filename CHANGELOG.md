@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `docs/install`, the script behind `curl -fsSL https://burst-core.dev/install | sh` ([#82](https://github.com/burst-core/burst-core/issues/82)). It installs the latest release, or `BURST_VERSION`, for macOS or Linux on amd64 or arm64 into `$HOME/.local/bin`, or `BURST_INSTALL_DIR`. It finds the latest release from the `releases/latest` redirect, without an API call, and refuses to install an archive whose SHA-256 doesn't match the release's `checksums.txt`. On other platforms it points to the releases page.
 
+### Changed
+- The repository moved to [github.com/burst-core/burst-core](https://github.com/burst-core/burst-core) ([#37](https://github.com/burst-core/burst-core/issues/37)). GitHub redirects the old URLs. The Go module path is still `github.com/scttfrdmn/burst-core` and keeps resolving through the redirect; it changes to `burst-core.dev/burst-core` in a later release. Releases are now published to the new repository (`.goreleaser.yaml` `release.github.owner`), and README, CITATION.cff and CHANGELOG links point at it.
+
 ## [0.4.2] - 2026-12-06
 
 ### Added
@@ -32,30 +35,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `burst-core setup` fails with a `BurstSetupError` that suggests `--bucket <unique-name>` when the bucket name belongs to another AWS account: `BucketAlreadyExists` from `CreateBucket` is handled, and an existing bucket, including one reused from config, is checked with `HeadBucket` and `ExpectedBucketOwner` before setup uses it. `teardown` makes the same check before it empties a bucket.
 - Re-running `burst-core setup` with a different bucket left `burst-task-role`'s inline S3 policy scoped to the old bucket, so workers got AccessDenied. Setup now puts the inline policies (`burst-s3-access`, `burst-ecr-pull`) on every run, whether or not the roles already exist.
 - S3 403 detection checks the HTTP status code rather than looking for "403" in the error text, which request IDs and account-ID bucket names can contain
-- aji `Map`, `MapTolerant` and `Collect` no longer poll forever when a worker dies ([#39](https://github.com/scttfrdmn/burst-core/issues/39)):
+- aji `Map`, `MapTolerant` and `Collect` no longer poll forever when a worker dies ([#39](https://github.com/burst-core/burst-core/issues/39)):
   - `WithTimeout` now applies to `Map` and `MapTolerant`, and to `Collect` on a session created with it; when it expires they return `BurstTimeoutError`. There is still no default timeout.
   - A panic in a registered function fails only that item, with the error `panic: <value>`; the stack trace goes to stderr (CloudWatch Logs). A panic elsewhere in the worker marks the task `failed`.
   - Every worker failure after the task is marked `running` now writes `.error` and status `failed`, including result serialization, result upload and final status write failures.
   - Every 15 seconds the client asks ECS about tasks that have not finished, finding them by the session's task definition family (`burst-{session-id}`). A worker whose ECS task stopped without a terminal status (OOM kill, image pull failure, crash, Spot interruption) gets `.error` (e.g. `ECS task stopped: OutOfMemoryError: Container killed due to memory usage (exit 137)`) and status `failed` written on its behalf, so `Status()`, the CLI and `Collect` agree. ECS keeps stopped tasks visible for about an hour, and the family must still be registered; a `Collect` later than that, or after the task definition was deregistered, falls back to the timeout.
   - Worker tasks are launched with `startedBy` set to the session ID and tagged `burst-session-id` and `burst-task-id`, so they can be identified in the ECS console and CLI.
   - **Callers now need `ecs:ListTasks` and `ecs:DescribeTasks`.** Without them aji prints one warning and waits on the status files and the timeout.
-- aji: a task that failed as a whole (status `failed`, `.error`, no `.result`) no longer turns `Map` into an opaque download error or makes `MapTolerant` return nothing ([#40](https://github.com/scttfrdmn/burst-core/issues/40)). Each of its items gets the task's error at its original position: `Map` and `Collect` return `BurstPartialError` (also when every item failed) and `MapTolerant` returns per-item `Result.Err`
-- aji: `Map` and `MapTolerant` no longer panic with an integer divide by zero ([#41](https://github.com/scttfrdmn/burst-core/issues/41)):
+- aji: a task that failed as a whole (status `failed`, `.error`, no `.result`) no longer turns `Map` into an opaque download error or makes `MapTolerant` return nothing ([#40](https://github.com/burst-core/burst-core/issues/40)). Each of its items gets the task's error at its original position: `Map` and `Collect` return `BurstPartialError` (also when every item failed) and `MapTolerant` returns per-item `Result.Err`
+- aji: `Map` and `MapTolerant` no longer panic with an integer divide by zero ([#41](https://github.com/burst-core/burst-core/issues/41)):
   - Empty `items` return an empty slice (`[]U{}` or `[]Result[U]{}`) and a nil error without reading the config or calling AWS. `Submit` with no items returns an error saying there is nothing to submit.
   - If the Fargate vCPU quota is below one worker's CPU, `Map` and `MapTolerant` return `BurstQuotaError` (`ActualWorkers` 0, with the quota's name and code) before provisioning anything. A quota that fits some of the workers still prints a warning and runs with fewer.
   - `Map`, `MapTolerant` and `Submit` return an error unless workers, CPU and memory are greater than 0 once options and `~/.burst/config.json` are merged
-- aji: detached sessions work again ([#38](https://github.com/scttfrdmn/burst-core/issues/38)). `Submit` looked up the worker image under the bare env hash, but `Setup` pushes `{envHash}-{arch}`, so `Submit` always failed with `BurstSetupError`. `Setup`, `Map`, `MapTolerant` and `Submit` now resolve the binary, env hash, architecture and tag in one place. `Submit` also:
+- aji: detached sessions work again ([#38](https://github.com/burst-core/burst-core/issues/38)). `Submit` looked up the worker image under the bare env hash, but `Setup` pushes `{envHash}-{arch}`, so `Submit` always failed with `BurstSetupError`. `Setup`, `Map`, `MapTolerant` and `Submit` now resolve the binary, env hash, architecture and tag in one place. `Submit` also:
   - honours `WithArch` and `WithWorkerBinaryPath`, and registers the task definition for the requested architecture (it was always x86_64)
   - checks the image before writing anything to S3, so a missing image no longer leaves a session manifest stuck at `initializing`
-- Worker tasks most likely failed to start (`ResourceInitializationError`) on accounts where the `/burst/workers` log group did not exist yet. The task definition's `awslogs-create-group` needs `logs:CreateLogGroup`, which `burst-execution-role` did not have, and nothing else created the group ([#43](https://github.com/scttfrdmn/burst-core/issues/43)):
+- Worker tasks most likely failed to start (`ResourceInitializationError`) on accounts where the `/burst/workers` log group did not exist yet. The task definition's `awslogs-create-group` needs `logs:CreateLogGroup`, which `burst-execution-role` did not have, and nothing else created the group ([#43](https://github.com/burst-core/burst-core/issues/43)):
   - `burst-core setup` creates `/burst/workers` if it is missing. If the group has no retention policy, setup sets 30 days, so worker logs no longer pile up forever. A retention you set yourself is kept.
   - `burst-execution-role` gets a new inline policy, `burst-logs`, which allows `logs:CreateLogGroup` on `arn:aws:logs:*:{account}:log-group:/burst/workers*`, so workers can recreate the group if it is deleted. Like the other inline policies, setup puts it on every run, so existing roles pick it up.
   - `burst-core teardown --force` deletes the log group; a missing group counts as success.
   - `burst-core status` shows the log group and its retention, and `--json` adds `worker_log_group` and `worker_log_retention_days`.
   - **The identity running setup now also needs `logs:CreateLogGroup`, `logs:PutRetentionPolicy` and `logs:DescribeLogGroups`. Status needs `logs:DescribeLogGroups`, and teardown needs `logs:DeleteLogGroup`.**
-- Fargate Spot vCPU quota code was `L-7F6USBRE`, which doesn't exist, so every Spot quota lookup failed and aji silently capped Spot jobs with the on-demand quota; it is now `L-36FBB829` ([#75](https://github.com/scttfrdmn/burst-core/issues/75))
-- `burst-core setup` no longer exits with code 4 at the Fargate quota step when Service Quotas has no value for the quota (`NoSuchResourceException` or a nil value), which stopped setup before it wrote the config; it reports "unknown (quota API unavailable)" as intended. `status` and `quota check` likewise report the quota as unknown instead of as an error. `ErrQuotaNotFound` is returned wrapped, and the CLI compared it with `==`; it now uses `errors.Is` ([#62](https://github.com/scttfrdmn/burst-core/issues/62))
-- Worker images are built for the platform of the tasks that run them, not for the host ([#77](https://github.com/scttfrdmn/burst-core/issues/77)). On Apple Silicon, `aji.Setup()` and `burst-core image build` built linux/arm64 images, so the `{envHash}-amd64` image held an amd64 binary in an arm64-only image index, and X86_64 Fargate tasks stopped with `CannotPullContainerError: ... does not contain descriptor matching platform 'linux/amd64'`.
+- Fargate Spot vCPU quota code was `L-7F6USBRE`, which doesn't exist, so every Spot quota lookup failed and aji silently capped Spot jobs with the on-demand quota; it is now `L-36FBB829` ([#75](https://github.com/burst-core/burst-core/issues/75))
+- `burst-core setup` no longer exits with code 4 at the Fargate quota step when Service Quotas has no value for the quota (`NoSuchResourceException` or a nil value), which stopped setup before it wrote the config; it reports "unknown (quota API unavailable)" as intended. `status` and `quota check` likewise report the quota as unknown instead of as an error. `ErrQuotaNotFound` is returned wrapped, and the CLI compared it with `==`; it now uses `errors.Is` ([#62](https://github.com/burst-core/burst-core/issues/62))
+- Worker images are built for the platform of the tasks that run them, not for the host ([#77](https://github.com/burst-core/burst-core/issues/77)). On Apple Silicon, `aji.Setup()` and `burst-core image build` built linux/arm64 images, so the `{envHash}-amd64` image held an amd64 binary in an arm64-only image index, and X86_64 Fargate tasks stopped with `CannotPullContainerError: ... does not contain descriptor matching platform 'linux/amd64'`.
   - `aji.Setup()` builds with `--platform linux/{arch}`: amd64, or arm64 with `WithSetupArch("arm64")`. The image only copies a static binary into distroless, so this needs no emulation. The binary in the build context is now named `worker` for both architectures instead of `worker-linux-amd64`; in the image it is still `/worker`.
   - `aji.Setup()` no longer trusts an existing tag on its own. It reads the image's manifest from ECR (`BatchGetImage`). If the tag holds an image index or manifest list with no `linux/{arch}` entry (attestation manifests don't count), Setup prints a line saying so, rebuilds the image and overwrites the tag. This repairs images pushed by earlier versions. A single-platform manifest does not record its platform, so Setup trusts it.
   - `Map`, `MapTolerant` and `Submit` make the same check before they launch anything. A wrong-platform image now fails at once with `BurstSetupError` ("run aji.Setup() again to rebuild it for linux/amd64") instead of as tasks that cannot pull the image about two minutes later.
@@ -153,10 +156,10 @@ Never tagged; these changes first shipped in [0.4.1].
 - `internal/aws`: `QuotaClient` — Fargate on-demand and Spot vCPU quota lookup
 - `internal/cost`: `EstimateCost`, `EstimateCostPerHour`, and all canonical display format functions matching ARCHITECTURE.md exactly
 
-[Unreleased]: https://github.com/scttfrdmn/burst-core/compare/v0.4.2...HEAD
-[0.4.2]: https://github.com/scttfrdmn/burst-core/compare/v0.4.1...v0.4.2
-[0.4.1]: https://github.com/scttfrdmn/burst-core/compare/v0.3.0...v0.4.1
-[0.4.0]: https://github.com/scttfrdmn/burst-core/compare/v0.3.0...4b4ccd675859c7f78d09c6197a6cc92e5f742719
-[0.3.0]: https://github.com/scttfrdmn/burst-core/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/scttfrdmn/burst-core/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/scttfrdmn/burst-core/releases/tag/v0.1.0
+[Unreleased]: https://github.com/burst-core/burst-core/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/burst-core/burst-core/compare/v0.4.1...v0.4.2
+[0.4.1]: https://github.com/burst-core/burst-core/compare/v0.3.0...v0.4.1
+[0.4.0]: https://github.com/burst-core/burst-core/compare/v0.3.0...4b4ccd675859c7f78d09c6197a6cc92e5f742719
+[0.3.0]: https://github.com/burst-core/burst-core/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/burst-core/burst-core/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/burst-core/burst-core/releases/tag/v0.1.0
