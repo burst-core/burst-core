@@ -50,7 +50,7 @@ changelog:
 
 release:
   github:
-    owner: scttfrdmn
+    owner: burst-core
     name: burst-core
   draft: false
   prerelease: auto
