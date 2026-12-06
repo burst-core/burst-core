@@ -1,0 +1,2488 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Cloud bursting for every language, in your own AWS account">
+      
+      
+      
+        <link rel="canonical" href="https://burst-core.dev/burst-core/architecture/">
+      
+      
+        <link rel="prev" href="../">
+      
+      
+        <link rel="next" href="../changelog/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Architecture - burst-core</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Atkinson+Hyperlegible:300,300i,400,400i,700,700i%7CAtkinson+Hyperlegible+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Atkinson Hyperlegible";--md-code-font:"Atkinson Hyperlegible Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <meta name="go-import" content="burst-core.dev/burst-core git https://github.com/burst-core/burst-core">
+  <meta name="go-source" content="burst-core.dev/burst-core https://github.com/burst-core/burst-core https://github.com/burst-core/burst-core/tree/main{/dir} https://github.com/burst-core/burst-core/blob/main{/dir}/{file}#L{line}">
+
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#burst-family-master-architecture" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="burst-core" class="md-header__button md-logo" aria-label="burst-core" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            burst-core
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Architecture
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/burst-core/burst-core" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    burst-core/burst-core
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../why/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Why burst-core
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../installation/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  burst-core
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../aji/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Libraries
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../contributing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contributing
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../disclaimer/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Disclaimer
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="burst-core" class="md-nav__button md-logo" aria-label="burst-core" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    burst-core
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/burst-core/burst-core" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    burst-core/burst-core
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../why/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why burst-core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../teardown/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Teardown
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    burst-core
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    burst-core
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design-principles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design Principles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aws-resource-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AWS Resource Layout
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AWS Resource Layout">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#iam-permissions-required-by-caller" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        IAM Permissions Required by Caller
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worker-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worker Lifecycle
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worker Lifecycle">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-1-environment-snapshot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1 — Environment Snapshot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-container-build" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2 — Container Build
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-session-initialization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3 — Session Initialization
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-4-task-decomposition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4 — Task Decomposition
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-5-worker-launch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5 — Worker Launch
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-6-worker-execution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6 — Worker Execution
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-7-collection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7 — Collection
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#detached-session-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Detached Session Model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Detached Session Model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sessionstatus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SessionStatus
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cost-reporting-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cost Reporting Format
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#error-type-hierarchy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Error Type Hierarchy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Error Type Hierarchy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#burstpartialerror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BurstPartialError
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#burstquotaerror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BurstQuotaError
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#burstcostlimiterror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BurstCostLimitError
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bursttimeouterror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BurstTimeoutError
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#burstsetuperror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BurstSetupError
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#session-id-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Session ID Format
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#s3-key-schema-canonical" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        S3 Key Schema (Canonical)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#burst-core-cli-interface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        burst-core CLI Interface
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Libraries
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Libraries
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../aji/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    aji (Go)
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_1" id="__nav_5_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    aji (Go)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aji/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aji/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aji/sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Detached sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aji/worker-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/adder" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    adder (Python)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/stet" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    stet (TypeScript)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/Fatou.jl" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fatou.jl (Julia)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://starburst.ing" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    staRburst (R)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/ferro" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ferro (Rust)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/kopi" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    kopi (Java / Scala)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/tacet" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tacet (.NET)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../disclaimer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disclaimer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design-principles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design Principles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aws-resource-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AWS Resource Layout
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AWS Resource Layout">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#iam-permissions-required-by-caller" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        IAM Permissions Required by Caller
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worker-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worker Lifecycle
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worker Lifecycle">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-1-environment-snapshot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1 — Environment Snapshot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-container-build" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2 — Container Build
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-session-initialization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3 — Session Initialization
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-4-task-decomposition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4 — Task Decomposition
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-5-worker-launch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5 — Worker Launch
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-6-worker-execution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6 — Worker Execution
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-7-collection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7 — Collection
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#detached-session-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Detached Session Model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Detached Session Model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sessionstatus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SessionStatus
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cost-reporting-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cost Reporting Format
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#error-type-hierarchy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Error Type Hierarchy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Error Type Hierarchy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#burstpartialerror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BurstPartialError
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#burstquotaerror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BurstQuotaError
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#burstcostlimiterror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BurstCostLimitError
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bursttimeouterror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BurstTimeoutError
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#burstsetuperror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BurstSetupError
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#session-id-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Session ID Format
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#s3-key-schema-canonical" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        S3 Key Schema (Canonical)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#burst-core-cli-interface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        burst-core CLI Interface
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="burst-family-master-architecture">Burst Family — Master Architecture<a class="headerlink" href="#burst-family-master-architecture" title="Permanent link">&para;</a></h1>
+<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<p>The burst family is a set of language-native cloud bursting libraries that share a common
+AWS backend. Each library provides idiomatic parallel map semantics in its host language,
+transparently offloading work to AWS ECS workers.</p>
+<p><strong>Family members:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Language</th>
+<th>Replaces</th>
+<th>Distribution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>staRburst</code></td>
+<td>R</td>
+<td><code>future_map()</code> / <code>parLapply()</code></td>
+<td>CRAN</td>
+</tr>
+<tr>
+<td><code>adder</code></td>
+<td>Python</td>
+<td><code>ProcessPoolExecutor.map()</code></td>
+<td>PyPI</td>
+</tr>
+<tr>
+<td><code>Fatou.jl</code></td>
+<td>Julia</td>
+<td><code>pmap()</code> / <code>@distributed</code></td>
+<td>Julia General Registry</td>
+</tr>
+<tr>
+<td><code>stet</code></td>
+<td>TypeScript</td>
+<td><code>Promise.all()</code> / worker_threads</td>
+<td>npm</td>
+</tr>
+<tr>
+<td><code>aji</code></td>
+<td>Go</td>
+<td><code>errgroup</code> / goroutine pool</td>
+<td>pkg.go.dev</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Shared infrastructure:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Repo</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>burst-core/burst-core</code></td>
+<td>Go CLI, AWS provisioning, worker protocol</td>
+</tr>
+<tr>
+<td><code>burst-core.dev</code></td>
+<td>Family landing page and documentation</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="design-principles">Design Principles<a class="headerlink" href="#design-principles" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>One primitive</strong> — every library exposes a <code>map()</code> function. No new concepts required.</li>
+<li><strong>Drop-in substitution</strong> — replacing the local parallel primitive with the cloud version
+   requires changing one line of code.</li>
+<li><strong>Zero infrastructure ownership</strong> — the user never manages EC2 instances, ECS clusters,
+   or Docker images directly.</li>
+<li><strong>Transparent cost</strong> — every run reports estimated and actual cost before and after.</li>
+<li><strong>Language-native</strong> — each library uses the idiomatic tools of its language for
+   environment capture, serialization, and error handling.</li>
+<li><strong>Shared backend</strong> — all five libraries use the same AWS resource layout, S3 key schema,
+   session model, and worker protocol. Differences are only at the language boundary.</li>
+</ol>
+<hr />
+<h2 id="aws-resource-layout">AWS Resource Layout<a class="headerlink" href="#aws-resource-layout" title="Permanent link">&para;</a></h2>
+<p>All resources are created by <code>burst-core setup</code> and shared across all language libraries
+in the same AWS account/region.</p>
+<p><strong>S3 bucket name.</strong> <code>{bucket}</code>, here and in every <code>s3://{bucket}/...</code> path below, is the
+<code>s3_bucket</code> value in <code>~/.burst/config.json</code> (and <code>BURST_S3_BUCKET</code> inside workers).
+<code>burst-core setup</code> picks it and writes it there: <code>--bucket</code> if given, otherwise the
+<code>s3_bucket</code> of an existing config for the same region, otherwise the default
+<code>burst-{account}-{region}</code> (e.g. <code>burst-123456789012-us-east-1</code>). S3 bucket names are
+global across all AWS accounts, so the default includes the account ID. Clients must
+always use <code>s3_bucket</code> from config and must never derive the bucket name from the
+account or region: older installs keep names like <code>burst-{region}</code>, and users can
+choose any name with <code>--bucket</code>.</p>
+<div class="highlight"><pre><span></span><code>{bucket}/                                # S3 bucket: s3_bucket from ~/.burst/config.json
+├── sessions/
+│   └── {session-id}/
+│       ├── manifest.json                # Session metadata
+│       ├── tasks/
+│       │   ├── {task-id}.task           # Serialized task input
+│       │   └── {task-id}.result         # Serialized task output
+│       └── status/
+│           └── {task-id}.status         # "pending" | "running" | "done" | "failed"
+├── images/
+│   └── {env-hash}/
+│       └── Dockerfile                   # Cached Dockerfile for env hash
+└── artifacts/
+    └── {lang}/
+        └── {version}/
+            └── worker                   # Worker binary (aji only)
+
+ECR repository: burst-workers-{lang}     # One per language
+ECS cluster: burst-cluster
+CloudWatch Logs group: /burst/workers    # Worker container output; 30-day retention
+IAM roles:
+  burst-execution-role                   # ECS task execution (ECR pull, CloudWatch Logs)
+  burst-task-role                        # Task S3 access
+VPC: default VPC, public subnets         # Configurable
+</code></pre></div>
+<p>Worker task definitions send container output to <code>/burst/workers</code> with the
+<code>awslogs</code> driver (stream prefix <code>burst</code>). <code>burst-core setup</code> creates the group
+and, if it has no retention policy, sets 30 days. A retention the user has set
+is kept. <code>burst-execution-role</code> gets the managed
+<code>AmazonECSTaskExecutionRolePolicy</code> and two inline policies: <code>burst-ecr-pull</code>
+(ECR pulls from <code>burst-workers-*</code>) and <code>burst-logs</code> (<code>logs:CreateLogGroup</code> on
+<code>arn:aws:logs:*:{account}:log-group:/burst/workers*</code>). The second lets the
+driver recreate the group (<code>awslogs-create-group</code>) if it is deleted.
+<code>burst-core teardown --force</code> deletes the group.</p>
+<h3 id="iam-permissions-required-by-caller">IAM Permissions Required by Caller<a class="headerlink" href="#iam-permissions-required-by-caller" title="Permanent link">&para;</a></h3>
+<p>The AWS identity running <code>burst-core setup</code> needs:</p>
+<ul>
+<li><code>iam:CreateRole</code>, <code>iam:AttachRolePolicy</code>, <code>iam:PassRole</code></li>
+<li><code>ecr:CreateRepository</code>, <code>ecr:GetAuthorizationToken</code></li>
+<li><code>ecs:CreateCluster</code>, <code>ecs:RegisterTaskDefinition</code></li>
+<li><code>s3:CreateBucket</code>, <code>s3:PutBucketPolicy</code></li>
+<li><code>ec2:DescribeVpcs</code>, <code>ec2:DescribeSubnets</code>, <code>ec2:DescribeSecurityGroups</code></li>
+<li><code>servicequotas:GetServiceQuota</code></li>
+<li><code>logs:CreateLogGroup</code>, <code>logs:PutRetentionPolicy</code>, <code>logs:DescribeLogGroups</code></li>
+</ul>
+<p><code>burst-core status</code> also needs <code>logs:DescribeLogGroups</code>, and
+<code>burst-core teardown</code> needs <code>logs:DeleteLogGroup</code>.</p>
+<p>The identity that runs aji's <code>Map</code>, <code>MapTolerant</code> or <code>Collect</code> also needs
+<code>ecs:ListTasks</code> and <code>ecs:DescribeTasks</code>. aji uses them to find workers whose
+ECS task stopped without writing a terminal status, and marks those tasks
+<code>failed</code>. Without them it warns once and relies on the status files and the
+caller's timeout.</p>
+<hr />
+<h2 id="worker-lifecycle">Worker Lifecycle<a class="headerlink" href="#worker-lifecycle" title="Permanent link">&para;</a></h2>
+<p>Every language library follows this identical seven-step lifecycle:</p>
+<h3 id="step-1-environment-snapshot">Step 1 — Environment Snapshot<a class="headerlink" href="#step-1-environment-snapshot" title="Permanent link">&para;</a></h3>
+<p>Capture the caller's installed packages/dependencies and produce a deterministic hash.</p>
+<table>
+<thead>
+<tr>
+<th>Language</th>
+<th>Tool</th>
+<th>Output</th>
+<th>Hash input</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R</td>
+<td>renv</td>
+<td><code>renv.lock</code></td>
+<td>lock file SHA256</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>importlib.metadata</td>
+<td><code>requirements.txt</code></td>
+<td>sorted pkg==ver SHA256</td>
+</tr>
+<tr>
+<td>Julia</td>
+<td>Pkg.jl</td>
+<td><code>Manifest.toml</code></td>
+<td>manifest SHA256</td>
+</tr>
+<tr>
+<td>TypeScript</td>
+<td>esbuild bundle</td>
+<td><code>worker.bundle.js</code></td>
+<td>bundle SHA256</td>
+</tr>
+<tr>
+<td>Go</td>
+<td>go build</td>
+<td><code>worker</code> binary</td>
+<td>binary SHA256</td>
+</tr>
+</tbody>
+</table>
+<h3 id="step-2-container-build">Step 2 — Container Build<a class="headerlink" href="#step-2-container-build" title="Permanent link">&para;</a></h3>
+<p>If ECR already has an image tagged with the env hash, skip build. Otherwise:</p>
+<ol>
+<li>Write <code>Dockerfile</code> to <code>s3://{bucket}/images/{env-hash}/Dockerfile</code></li>
+<li>Build image locally using Docker daemon</li>
+<li>Tag as <code>{account}.dkr.ecr.{region}.amazonaws.com/burst-workers-{lang}:{env-hash}</code></li>
+<li>Push to ECR</li>
+</ol>
+<p>TypeScript and Go use lighter base images:</p>
+<table>
+<thead>
+<tr>
+<th>Language</th>
+<th>Base image</th>
+<th>Approx size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R</td>
+<td><code>rocker/r-ver:{version}</code></td>
+<td>800MB</td>
+</tr>
+<tr>
+<td>Python</td>
+<td><code>python:{version}-slim</code></td>
+<td>150MB</td>
+</tr>
+<tr>
+<td>Julia</td>
+<td><code>julia:{version}</code></td>
+<td>500MB</td>
+</tr>
+<tr>
+<td>TypeScript</td>
+<td><code>node:{version}-slim</code></td>
+<td>200MB</td>
+</tr>
+<tr>
+<td>Go</td>
+<td><code>scratch</code></td>
+<td>10MB</td>
+</tr>
+</tbody>
+</table>
+<h3 id="step-3-session-initialization">Step 3 — Session Initialization<a class="headerlink" href="#step-3-session-initialization" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Generate <code>session-id</code>: <code>{lang}-{timestamp}-{random-8}</code> e.g. <code>py-20260315-a3f7b2c1</code></li>
+<li>Write <code>s3://{bucket}/sessions/{session-id}/manifest.json</code>:</li>
+</ol>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"session_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"py-20260315-a3f7b2c1"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"language"</span><span class="p">:</span><span class="w"> </span><span class="s2">"python"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"library_version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0.1.0"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"env_hash"</span><span class="p">:</span><span class="w"> </span><span class="s2">"sha256:abc123..."</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"created_at"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-03-15T10:00:00Z"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"initializing"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"workers_requested"</span><span class="p">:</span><span class="w"> </span><span class="mi">50</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"workers_actual"</span><span class="p">:</span><span class="w"> </span><span class="mi">50</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"cpu"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"memory_gb"</span><span class="p">:</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"backend"</span><span class="p">:</span><span class="w"> </span><span class="s2">"fargate"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"region"</span><span class="p">:</span><span class="w"> </span><span class="s2">"us-east-1"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"cost_estimate_per_hour"</span><span class="p">:</span><span class="w"> </span><span class="mf">2.80</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"task_count"</span><span class="p">:</span><span class="w"> </span><span class="mi">1000</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"chunk_count"</span><span class="p">:</span><span class="w"> </span><span class="mi">50</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3 id="step-4-task-decomposition">Step 4 — Task Decomposition<a class="headerlink" href="#step-4-task-decomposition" title="Permanent link">&para;</a></h3>
+<p>Split input data into <code>chunk_count</code> chunks where <code>chunk_count == workers_actual</code>.</p>
+<ul>
+<li>Chunks are as equal in size as possible (last chunk absorbs remainder)</li>
+<li>Each chunk produces one task file</li>
+<li>Task files are written to S3 before any workers launch</li>
+</ul>
+<p>Task file naming: <code>s3://{bucket}/sessions/{session-id}/tasks/{task-id}.task</code>
+where <code>task-id</code> is zero-padded: <code>task-0000</code>, <code>task-0001</code>, etc.</p>
+<h3 id="step-5-worker-launch">Step 5 — Worker Launch<a class="headerlink" href="#step-5-worker-launch" title="Permanent link">&para;</a></h3>
+<p>Register an ECS task definition for this session:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"family"</span><span class="p">:</span><span class="w"> </span><span class="s2">"burst-{session-id}"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"taskRoleArn"</span><span class="p">:</span><span class="w"> </span><span class="s2">"arn:aws:iam::{account}:role/burst-task-role"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"executionRoleArn"</span><span class="p">:</span><span class="w"> </span><span class="s2">"arn:aws:iam::{account}:role/burst-execution-role"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"networkMode"</span><span class="p">:</span><span class="w"> </span><span class="s2">"awsvpc"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"requiresCompatibilities"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"FARGATE"</span><span class="p">],</span>
+<span class="w">  </span><span class="nt">"cpu"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{cpu * 1024}"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"memory"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{memory_gb * 1024}"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"containerDefinitions"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span>
+<span class="w">    </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"burst-worker"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"image"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{ecr-uri}:{env-hash}"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"environment"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"BURST_SESSION_ID"</span><span class="p">,</span><span class="w"> </span><span class="nt">"value"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{session-id}"</span><span class="p">},</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"BURST_TASK_ID"</span><span class="p">,</span><span class="w"> </span><span class="nt">"value"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{task-id}"</span><span class="p">},</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"BURST_S3_BUCKET"</span><span class="p">,</span><span class="w"> </span><span class="nt">"value"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{bucket}"</span><span class="p">},</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"BURST_REGION"</span><span class="p">,</span><span class="w"> </span><span class="nt">"value"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{region}"</span><span class="p">},</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"BURST_LANG"</span><span class="p">,</span><span class="w"> </span><span class="nt">"value"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{lang}"</span><span class="p">}</span>
+<span class="w">    </span><span class="p">]</span>
+<span class="w">  </span><span class="p">}]</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Launch <code>workers_actual</code> ECS tasks using <code>RunTask</code>. If quota limits are hit, wave-execute:
+launch up to quota, wait for completion, launch next wave.</p>
+<h3 id="step-6-worker-execution">Step 6 — Worker Execution<a class="headerlink" href="#step-6-worker-execution" title="Permanent link">&para;</a></h3>
+<p>Each worker:</p>
+<ol>
+<li>Reads env vars to determine session ID and task ID</li>
+<li>Downloads <code>s3://{bucket}/sessions/{session-id}/tasks/{task-id}.task</code></li>
+<li>Deserializes task data using language-native format</li>
+<li>Writes <code>{task-id}.status</code> = <code>"running"</code></li>
+<li>Executes the function on the chunk items</li>
+<li>Serializes results</li>
+<li>Writes <code>s3://{bucket}/sessions/{session-id}/tasks/{task-id}.result</code></li>
+<li>Writes <code>{task-id}.status</code> = <code>"done"</code> (or <code>"failed"</code> with error payload)</li>
+</ol>
+<p>Workers are stateless. They do not communicate with each other.</p>
+<h3 id="step-7-collection">Step 7 — Collection<a class="headerlink" href="#step-7-collection" title="Permanent link">&para;</a></h3>
+<p>Client polls S3 status files every 2 seconds. When all status files are <code>"done"</code>:</p>
+<ol>
+<li>Download all result files in parallel</li>
+<li>Deserialize each result</li>
+<li>Reassemble in original order (task-0000 first, etc.)</li>
+<li>Flatten chunks back into a single result list</li>
+<li>Update manifest status to <code>"complete"</code>, write final cost</li>
+<li>Delete task files and status files (keep manifest for 7 days)</li>
+<li>Deregister ECS task definition</li>
+</ol>
+<hr />
+<h2 id="detached-session-model">Detached Session Model<a class="headerlink" href="#detached-session-model" title="Permanent link">&para;</a></h2>
+<p>All five libraries implement an identical detached session model.</p>
+<p>A detached session completes steps 1–5 synchronously, then returns a <code>session_id</code> string.
+The client process can exit. Workers continue running and write results to S3.</p>
+<p>To reattach:</p>
+<div class="highlight"><pre><span></span><code>session = attach(session_id)  # language-specific call
+status = session.status()     # returns SessionStatus struct (see below)
+results = session.collect()   # blocks until complete, returns results
+session.cleanup()             # deletes S3 artifacts
+</code></pre></div>
+<h3 id="sessionstatus">SessionStatus<a class="headerlink" href="#sessionstatus" title="Permanent link">&para;</a></h3>
+<p>All languages expose an equivalent struct/record/object:</p>
+<div class="highlight"><pre><span></span><code>SessionStatus {
+  session_id:         string
+  status:             "initializing" | "running" | "complete" | "failed" | "partial"
+  tasks_total:        int
+  tasks_complete:     int
+  tasks_failed:       int
+  workers_active:     int
+  elapsed_seconds:    float
+  cost_actual:        float      # USD, 0 if not yet complete
+  cost_estimate:      float      # USD/hour
+}
+</code></pre></div>
+<hr />
+<h2 id="cost-reporting-format">Cost Reporting Format<a class="headerlink" href="#cost-reporting-format" title="Permanent link">&para;</a></h2>
+<p>All five libraries emit identical console output for cost events. This is non-negotiable
+for consistency — implement exactly:</p>
+<div class="highlight"><pre><span></span><code>🚀 Starting burst cluster with {n} workers
+💰 Estimated cost: ~${rate}/hour
+📊 Processing {total} items with {n} workers
+📦 Created {chunks} chunks (avg {avg} items per chunk)
+🚀 Submitting tasks...
+✓ Submitted {n} tasks
+⏳ Progress: {done}/{total} tasks ({elapsed} elapsed)
+
+✓ Completed in {elapsed}
+💰 Actual cost: ${cost}
+</code></pre></div>
+<p>Warning variants (emit before progress line):
+<div class="highlight"><pre><span></span><code>⚠ Requested {n} workers ({vcpu} vCPUs) but quota allows {actual} workers ({actual_vcpu} vCPUs)
+⚠ Using {actual} workers instead. Request quota increase: https://console.aws.amazon.com/servicequotas/
+⚠ Estimated cost exceeds alert threshold of ${threshold}
+</code></pre></div></p>
+<hr />
+<h2 id="error-type-hierarchy">Error Type Hierarchy<a class="headerlink" href="#error-type-hierarchy" title="Permanent link">&para;</a></h2>
+<p>All languages implement equivalent structured error types. Name them idiomatically per
+language but ensure the same fields exist.</p>
+<h3 id="burstpartialerror">BurstPartialError<a class="headerlink" href="#burstpartialerror" title="Permanent link">&para;</a></h3>
+<p>Some tasks completed, some failed. Always includes partial results.</p>
+<p>Fields:
+- <code>results</code> — list of successful results (in original order, nil/null for failed positions)
+- <code>errors</code> — list of per-task errors (nil/null for successful positions)
+- <code>failed_count</code> — int
+- <code>success_count</code> — int</p>
+<h3 id="burstquotaerror">BurstQuotaError<a class="headerlink" href="#burstquotaerror" title="Permanent link">&para;</a></h3>
+<p>AWS quota prevented launching requested workers.</p>
+<p>Fields:
+- <code>requested_workers</code> — int
+- <code>actual_workers</code> — int
+- <code>quota_name</code> — string
+- <code>quota_value</code> — float</p>
+<h3 id="burstcostlimiterror">BurstCostLimitError<a class="headerlink" href="#burstcostlimiterror" title="Permanent link">&para;</a></h3>
+<p>Job hit the configured cost ceiling before completion.</p>
+<p>Fields:
+- <code>limit</code> — float (USD)
+- <code>estimated_cost</code> — float (USD)
+- <code>partial_results</code> — list (what completed before limit hit)</p>
+<h3 id="bursttimeouterror">BurstTimeoutError<a class="headerlink" href="#bursttimeouterror" title="Permanent link">&para;</a></h3>
+<p>Detached session exceeded maximum wait time on collect().</p>
+<p>Fields:
+- <code>session_id</code> — string
+- <code>timeout_seconds</code> — int
+- <code>status</code> — SessionStatus at time of timeout</p>
+<h3 id="burstsetuperror">BurstSetupError<a class="headerlink" href="#burstsetuperror" title="Permanent link">&para;</a></h3>
+<p>AWS resource provisioning failed.</p>
+<p>Fields:
+- <code>step</code> — string (which setup step failed)
+- <code>cause</code> — string (AWS error message)
+- <code>remediation</code> — string (human-readable fix suggestion)</p>
+<hr />
+<h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
+<p>All libraries read from the same config file: <code>~/.burst/config.json</code></p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"region"</span><span class="p">:</span><span class="w"> </span><span class="s2">"us-east-1"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"s3_bucket"</span><span class="p">:</span><span class="w"> </span><span class="s2">"burst-{account}-us-east-1"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"ecs_cluster"</span><span class="p">:</span><span class="w"> </span><span class="s2">"burst-cluster"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"ecr_base_uri"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{account}.dkr.ecr.{region}.amazonaws.com"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"execution_role_arn"</span><span class="p">:</span><span class="w"> </span><span class="s2">"arn:aws:iam::{account}:role/burst-execution-role"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"task_role_arn"</span><span class="p">:</span><span class="w"> </span><span class="s2">"arn:aws:iam::{account}:role/burst-task-role"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"default_cpu"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"default_memory_gb"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"default_workers"</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"max_cost_per_job"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"cost_alert_threshold"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"backend"</span><span class="p">:</span><span class="w"> </span><span class="s2">"fargate"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"spot"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>All per-call options override config file values. Config file values override defaults.</p>
+<p><code>s3_bucket</code> is the <code>{bucket}</code> in every S3 path in this document. Read it from the config
+file; never derive it from the account or region (see AWS Resource Layout).</p>
+<hr />
+<h2 id="session-id-format">Session ID Format<a class="headerlink" href="#session-id-format" title="Permanent link">&para;</a></h2>
+<p><code>{lang-2char}-{yyyymmdd}-{random-8hex}</code></p>
+<p>Examples:
+- <code>r_-20260315-a3f7b2c1</code>
+- <code>py-20260315-b7e3f901</code>
+- <code>jl-20260315-c4a91d23</code>
+- <code>ts-20260315-d8b20e44</code>
+- <code>go-20260315-e1c3f567</code></p>
+<p>The language prefix allows session IDs to be unambiguous across libraries.</p>
+<hr />
+<h2 id="s3-key-schema-canonical">S3 Key Schema (Canonical)<a class="headerlink" href="#s3-key-schema-canonical" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>{bucket}/
+  sessions/
+    {session-id}/
+      manifest.json
+      tasks/
+        {task-id}.task      # binary, language-specific serialization
+        {task-id}.result    # binary, language-specific serialization
+        {task-id}.status    # text: "pending"|"running"|"done"|"failed"
+        {task-id}.error     # text: error message (only if status=failed)
+  images/
+    {lang}/
+      {env-hash}/
+        Dockerfile
+        build.log
+  artifacts/
+    go/
+      {version}/
+        worker-linux-amd64  # aji worker binary
+</code></pre></div>
+<hr />
+<h2 id="burst-core-cli-interface">burst-core CLI Interface<a class="headerlink" href="#burst-core-cli-interface" title="Permanent link">&para;</a></h2>
+<p>All language libraries shell out to <code>burst-core</code> for AWS operations. The binary must be
+present in PATH or at <code>~/.burst/bin/burst-core</code>.</p>
+<div class="highlight"><pre><span></span><code>burst-core setup [--region us-east-1] [--profile default]
+burst-core teardown [--force]
+burst-core status
+burst-core session list
+burst-core session status {session-id}
+burst-core session cleanup {session-id}
+burst-core session cleanup --all --older-than 7d
+burst-core image list
+burst-core image prune --older-than 30d
+burst-core quota check [--region us-east-1]
+burst-core cost report [--days 30]
+burst-core version
+</code></pre></div>
+<p>All commands output JSON when <code>--json</code> flag is passed.
+All commands respect <code>--region</code>, <code>--profile</code>, <code>--bucket</code> overrides.
+All commands return exit code 0 on success, non-zero on failure.
+Exit code 2 = configuration error, 3 = AWS error, 4 = quota error.</p>
+<hr />
+<p><em>This page is <a href="https://github.com/burst-core/burst-core/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> from the burst-core repository, included at build time. Changes to it are cross-repository changes: they need an issue and a check of every library before they merge.</em></p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Scott Friedman &middot; Apache-2.0. burst-core is an independent open-source project &mdash; not sponsored by, endorsed by, or affiliated with Amazon or AWS. See the <a href="/disclaimer/">full disclaimer</a>.
+
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "navigation.sections", "navigation.tabs", "navigation.indexes"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

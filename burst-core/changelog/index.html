@@ -1,0 +1,2101 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Cloud bursting for every language, in your own AWS account">
+      
+      
+      
+        <link rel="canonical" href="https://burst-core.dev/burst-core/changelog/">
+      
+      
+        <link rel="prev" href="../architecture/">
+      
+      
+        <link rel="next" href="../../aji/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Changelog - burst-core</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Atkinson+Hyperlegible:300,300i,400,400i,700,700i%7CAtkinson+Hyperlegible+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Atkinson Hyperlegible";--md-code-font:"Atkinson Hyperlegible Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <meta name="go-import" content="burst-core.dev/burst-core git https://github.com/burst-core/burst-core">
+  <meta name="go-source" content="burst-core.dev/burst-core https://github.com/burst-core/burst-core https://github.com/burst-core/burst-core/tree/main{/dir} https://github.com/burst-core/burst-core/blob/main{/dir}/{file}#L{line}">
+
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#changelog" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="burst-core" class="md-header__button md-logo" aria-label="burst-core" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            burst-core
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Changelog
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/burst-core/burst-core" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    burst-core/burst-core
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../why/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Why burst-core
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../installation/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  burst-core
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../aji/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Libraries
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../contributing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contributing
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../disclaimer/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Disclaimer
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="burst-core" class="md-nav__button md-logo" aria-label="burst-core" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    burst-core
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/burst-core/burst-core" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    burst-core/burst-core
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../why/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why burst-core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../teardown/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Teardown
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    burst-core
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    burst-core
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unreleased
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Unreleased">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#042-2026-12-06" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.4.2 - 2026-12-06
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.4.2 - 2026-12-06">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changed_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#removed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Removed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#041-2026-06-07" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.4.1 - 2026-06-07
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.4.1 - 2026-06-07">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changed_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fixed_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#040-2026-03-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.4.0 - 2026-03-26
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.4.0 - 2026-03-26">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#030-2026-03-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.3.0 - 2026-03-26
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.3.0 - 2026-03-26">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#020-2026-03-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.2.0 - 2026-03-26
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.2.0 - 2026-03-26">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#010-2026-03-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.1.0 - 2026-03-26
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.1.0 - 2026-03-26">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Libraries
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Libraries
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../aji/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    aji (Go)
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_1" id="__nav_5_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    aji (Go)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aji/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aji/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aji/sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Detached sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aji/worker-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/adder" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    adder (Python)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/stet" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    stet (TypeScript)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/Fatou.jl" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fatou.jl (Julia)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://starburst.ing" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    staRburst (R)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/ferro" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ferro (Rust)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/kopi" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    kopi (Java / Scala)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/tacet" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tacet (.NET)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../disclaimer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disclaimer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unreleased
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Unreleased">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#042-2026-12-06" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.4.2 - 2026-12-06
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.4.2 - 2026-12-06">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changed_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#removed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Removed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#041-2026-06-07" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.4.1 - 2026-06-07
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.4.1 - 2026-06-07">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changed_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fixed_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#040-2026-03-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.4.0 - 2026-03-26
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.4.0 - 2026-03-26">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#030-2026-03-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.3.0 - 2026-03-26
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.3.0 - 2026-03-26">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#020-2026-03-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.2.0 - 2026-03-26
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.2.0 - 2026-03-26">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#010-2026-03-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.1.0 - 2026-03-26
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.1.0 - 2026-03-26">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<p>All notable changes to this project will be documented in this file.</p>
+<p>The format is based on <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
+and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
+<h2 id="unreleased"><a href="https://github.com/burst-core/burst-core/compare/v0.4.2...HEAD">Unreleased</a><a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>docs/install</code>, the script behind <code>curl -fsSL https://burst-core.dev/install | sh</code> (<a href="https://github.com/burst-core/burst-core/issues/82">#82</a>). It installs the latest release, or <code>BURST_VERSION</code>, for macOS or Linux on amd64 or arm64 into <code>$HOME/.local/bin</code>, or <code>BURST_INSTALL_DIR</code>. It finds the latest release from the <code>releases/latest</code> redirect, without an API call, and refuses to install an archive whose SHA-256 doesn't match the release's <code>checksums.txt</code>. On other platforms it points to the releases page.</li>
+<li>The burst-core.dev site (<a href="https://github.com/burst-core/burst-core/issues/81">#81</a>), built with MkDocs Material from <code>mkdocs.yml</code>, <code>docs/</code>, <code>overrides/</code> and <code>hooks/</code>. It has a family landing page, installation, setup and teardown guides, a CLI reference, aji pages, and ARCHITECTURE.md and this changelog, included at build time rather than copied. Each library's own <code>mkdocs.yml</code> and <code>docs/</code> will be composed under <code>burst-core.dev/&lt;library&gt;/</code> with <code>mkdocs-monorepo-plugin</code>; until a library has them, its entry links to its repository. <code>.github/workflows/docs.yml</code> builds pull requests with <code>mkdocs build --strict</code> and deploys <code>main</code> to the <code>gh-pages</code> branch on every push, daily, on manual dispatch and on a <code>subproject-updated</code> repository dispatch.</li>
+<li>Every page, including the 404 page, carries the <code>go-import</code> and <code>go-source</code> meta tags for <code>burst-core.dev/burst-core</code>, so the vanity import path resolves once the module moves to it (#37).</li>
+<li><code>make docs</code> (<code>mkdocs build --strict</code>) and <code>make docs-serve</code></li>
+</ul>
+<h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The repository moved to <a href="https://github.com/burst-core/burst-core">github.com/burst-core/burst-core</a> (<a href="https://github.com/burst-core/burst-core/issues/37">#37</a>). GitHub redirects the old URLs. The Go module path is still <code>github.com/scttfrdmn/burst-core</code> and keeps resolving through the redirect; it changes to <code>burst-core.dev/burst-core</code> in a later release. Releases are now published to the new repository (<code>.goreleaser.yaml</code> <code>release.github.owner</code>), and README, CITATION.cff and CHANGELOG links point at it.</li>
+<li>README: a Docs badge, and the library table lists only install commands that work today. Only staRburst is on its registry; the README had <code>pip install adder-burst</code>, <code>npm install stet</code>, <code>install.packages("staRburst")</code>, <code>cargo add ferro</code> (an unrelated crate), and kopi and tacet registry coordinates that don't resolve.</li>
+</ul>
+<h2 id="042-2026-12-06"><a href="https://github.com/burst-core/burst-core/compare/v0.4.1...v0.4.2">0.4.2</a> - 2026-12-06<a class="headerlink" href="#042-2026-12-06" title="Permanent link">&para;</a></h2>
+<h3 id="added_1">Added<a class="headerlink" href="#added_1" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>LICENSE</code> (Apache License 2.0), <code>CITATION.cff</code> and <code>CLAUDE.md</code></li>
+<li>README: command list and development section</li>
+</ul>
+<h3 id="changed_1">Changed<a class="headerlink" href="#changed_1" title="Permanent link">&para;</a></h3>
+<ul>
+<li>README: kopi install coordinate is now <code>dev.burstcore:kopi</code></li>
+<li><code>aji.Setup()</code> and <code>burst-core image build</code>: the <code>docker info</code> reachability probe now runs with the caller's context, so it is cancelled with it</li>
+<li><code>internal/aws.ErrCEPermissionDenied</code> message now starts lowercase (<code>access denied to Cost Explorer: ...</code>), per Go error-string convention</li>
+<li>golangci-lint config migrated to the v2 format; the Lint workflow uses golangci-lint-action v9 with golangci-lint pinned to v2.15.0</li>
+<li>goreleaser config: deprecated <code>archives.builds</code> and <code>format_overrides.format</code> replaced by <code>ids</code> and <code>formats</code>; the <code>go mod tidy</code> before-hook is now <code>go mod tidy -diff</code>, which fails the release instead of rewriting go.mod/go.sum</li>
+<li>Workflows use the Node 24 majors of <code>actions/checkout</code>, <code>actions/setup-go</code> and <code>goreleaser/goreleaser-action</code>; goreleaser is pinned to <code>~&gt; v2</code></li>
+<li><code>burst-core setup</code>: the default S3 bucket is now <code>burst-{account}-{region}</code> (e.g. <code>burst-123456789012-us-east-1</code>). The old default, <code>burst-{region}</code>, could be owned by only one AWS account in the world, so setup failed for everyone else unless they passed <code>--bucket</code>. Setup and teardown pick the bucket in this order: <code>--bucket</code>; the <code>s3_bucket</code> of an existing <code>~/.burst/config.json</code> for the same region (setup prints when it reuses it); the new default. <strong>Migration:</strong> existing setups keep their bucket through the config, new setups get the new name, and <code>--bucket</code> still overrides both. The language libraries read <code>s3_bucket</code> from the config, so they need no change.</li>
+<li>ARCHITECTURE.md: S3 paths are written <code>s3://{bucket}/...</code>, where <code>{bucket}</code> is the config's <code>s3_bucket</code>; clients must read it from the config and never derive it from the account or region</li>
+</ul>
+<h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
+<ul>
+<li>aji's <code>version</code> constant, written to session manifests as the library version, had stayed at 0.1.0; it now tracks the release (0.4.2)</li>
+<li>All golangci-lint v2 findings (gofmt, noctx, staticcheck QF1003/ST1005, unused)</li>
+<li><code>burst-core setup</code> fails with a <code>BurstSetupError</code> that suggests <code>--bucket &lt;unique-name&gt;</code> when the bucket name belongs to another AWS account: <code>BucketAlreadyExists</code> from <code>CreateBucket</code> is handled, and an existing bucket, including one reused from config, is checked with <code>HeadBucket</code> and <code>ExpectedBucketOwner</code> before setup uses it. <code>teardown</code> makes the same check before it empties a bucket.</li>
+<li>Re-running <code>burst-core setup</code> with a different bucket left <code>burst-task-role</code>'s inline S3 policy scoped to the old bucket, so workers got AccessDenied. Setup now puts the inline policies (<code>burst-s3-access</code>, <code>burst-ecr-pull</code>) on every run, whether or not the roles already exist.</li>
+<li>S3 403 detection checks the HTTP status code rather than looking for "403" in the error text, which request IDs and account-ID bucket names can contain</li>
+<li>aji <code>Map</code>, <code>MapTolerant</code> and <code>Collect</code> no longer poll forever when a worker dies (<a href="https://github.com/burst-core/burst-core/issues/39">#39</a>):</li>
+<li><code>WithTimeout</code> now applies to <code>Map</code> and <code>MapTolerant</code>, and to <code>Collect</code> on a session created with it; when it expires they return <code>BurstTimeoutError</code>. There is still no default timeout.</li>
+<li>A panic in a registered function fails only that item, with the error <code>panic: &lt;value&gt;</code>; the stack trace goes to stderr (CloudWatch Logs). A panic elsewhere in the worker marks the task <code>failed</code>.</li>
+<li>Every worker failure after the task is marked <code>running</code> now writes <code>.error</code> and status <code>failed</code>, including result serialization, result upload and final status write failures.</li>
+<li>Every 15 seconds the client asks ECS about tasks that have not finished, finding them by the session's task definition family (<code>burst-{session-id}</code>). A worker whose ECS task stopped without a terminal status (OOM kill, image pull failure, crash, Spot interruption) gets <code>.error</code> (e.g. <code>ECS task stopped: OutOfMemoryError: Container killed due to memory usage (exit 137)</code>) and status <code>failed</code> written on its behalf, so <code>Status()</code>, the CLI and <code>Collect</code> agree. ECS keeps stopped tasks visible for about an hour, and the family must still be registered; a <code>Collect</code> later than that, or after the task definition was deregistered, falls back to the timeout.</li>
+<li>Worker tasks are launched with <code>startedBy</code> set to the session ID and tagged <code>burst-session-id</code> and <code>burst-task-id</code>, so they can be identified in the ECS console and CLI.</li>
+<li><strong>Callers now need <code>ecs:ListTasks</code> and <code>ecs:DescribeTasks</code>.</strong> Without them aji prints one warning and waits on the status files and the timeout.</li>
+<li>aji: a task that failed as a whole (status <code>failed</code>, <code>.error</code>, no <code>.result</code>) no longer turns <code>Map</code> into an opaque download error or makes <code>MapTolerant</code> return nothing (<a href="https://github.com/burst-core/burst-core/issues/40">#40</a>). Each of its items gets the task's error at its original position: <code>Map</code> and <code>Collect</code> return <code>BurstPartialError</code> (also when every item failed) and <code>MapTolerant</code> returns per-item <code>Result.Err</code></li>
+<li>aji: <code>Map</code> and <code>MapTolerant</code> no longer panic with an integer divide by zero (<a href="https://github.com/burst-core/burst-core/issues/41">#41</a>):</li>
+<li>Empty <code>items</code> return an empty slice (<code>[]U{}</code> or <code>[]Result[U]{}</code>) and a nil error without reading the config or calling AWS. <code>Submit</code> with no items returns an error saying there is nothing to submit.</li>
+<li>If the Fargate vCPU quota is below one worker's CPU, <code>Map</code> and <code>MapTolerant</code> return <code>BurstQuotaError</code> (<code>ActualWorkers</code> 0, with the quota's name and code) before provisioning anything. A quota that fits some of the workers still prints a warning and runs with fewer.</li>
+<li><code>Map</code>, <code>MapTolerant</code> and <code>Submit</code> return an error unless workers, CPU and memory are greater than 0 once options and <code>~/.burst/config.json</code> are merged</li>
+<li>aji: detached sessions work again (<a href="https://github.com/burst-core/burst-core/issues/38">#38</a>). <code>Submit</code> looked up the worker image under the bare env hash, but <code>Setup</code> pushes <code>{envHash}-{arch}</code>, so <code>Submit</code> always failed with <code>BurstSetupError</code>. <code>Setup</code>, <code>Map</code>, <code>MapTolerant</code> and <code>Submit</code> now resolve the binary, env hash, architecture and tag in one place. <code>Submit</code> also:</li>
+<li>honours <code>WithArch</code> and <code>WithWorkerBinaryPath</code>, and registers the task definition for the requested architecture (it was always x86_64)</li>
+<li>checks the image before writing anything to S3, so a missing image no longer leaves a session manifest stuck at <code>initializing</code></li>
+<li>Worker tasks most likely failed to start (<code>ResourceInitializationError</code>) on accounts where the <code>/burst/workers</code> log group did not exist yet. The task definition's <code>awslogs-create-group</code> needs <code>logs:CreateLogGroup</code>, which <code>burst-execution-role</code> did not have, and nothing else created the group (<a href="https://github.com/burst-core/burst-core/issues/43">#43</a>):</li>
+<li><code>burst-core setup</code> creates <code>/burst/workers</code> if it is missing. If the group has no retention policy, setup sets 30 days, so worker logs no longer pile up forever. A retention you set yourself is kept.</li>
+<li><code>burst-execution-role</code> gets a new inline policy, <code>burst-logs</code>, which allows <code>logs:CreateLogGroup</code> on <code>arn:aws:logs:*:{account}:log-group:/burst/workers*</code>, so workers can recreate the group if it is deleted. Like the other inline policies, setup puts it on every run, so existing roles pick it up.</li>
+<li><code>burst-core teardown --force</code> deletes the log group; a missing group counts as success.</li>
+<li><code>burst-core status</code> shows the log group and its retention, and <code>--json</code> adds <code>worker_log_group</code> and <code>worker_log_retention_days</code>.</li>
+<li><strong>The identity running setup now also needs <code>logs:CreateLogGroup</code>, <code>logs:PutRetentionPolicy</code> and <code>logs:DescribeLogGroups</code>. Status needs <code>logs:DescribeLogGroups</code>, and teardown needs <code>logs:DeleteLogGroup</code>.</strong></li>
+<li>Fargate Spot vCPU quota code was <code>L-7F6USBRE</code>, which doesn't exist, so every Spot quota lookup failed and aji silently capped Spot jobs with the on-demand quota; it is now <code>L-36FBB829</code> (<a href="https://github.com/burst-core/burst-core/issues/75">#75</a>)</li>
+<li><code>burst-core setup</code> no longer exits with code 4 at the Fargate quota step when Service Quotas has no value for the quota (<code>NoSuchResourceException</code> or a nil value), which stopped setup before it wrote the config; it reports "unknown (quota API unavailable)" as intended. <code>status</code> and <code>quota check</code> likewise report the quota as unknown instead of as an error. <code>ErrQuotaNotFound</code> is returned wrapped, and the CLI compared it with <code>==</code>; it now uses <code>errors.Is</code> (<a href="https://github.com/burst-core/burst-core/issues/62">#62</a>)</li>
+<li>Worker images are built for the platform of the tasks that run them, not for the host (<a href="https://github.com/burst-core/burst-core/issues/77">#77</a>). On Apple Silicon, <code>aji.Setup()</code> and <code>burst-core image build</code> built linux/arm64 images, so the <code>{envHash}-amd64</code> image held an amd64 binary in an arm64-only image index, and X86_64 Fargate tasks stopped with <code>CannotPullContainerError: ... does not contain descriptor matching platform 'linux/amd64'</code>.</li>
+<li><code>aji.Setup()</code> builds with <code>--platform linux/{arch}</code>: amd64, or arm64 with <code>WithSetupArch("arm64")</code>. The image only copies a static binary into distroless, so this needs no emulation. The binary in the build context is now named <code>worker</code> for both architectures instead of <code>worker-linux-amd64</code>; in the image it is still <code>/worker</code>.</li>
+<li><code>aji.Setup()</code> no longer trusts an existing tag on its own. It reads the image's manifest from ECR (<code>BatchGetImage</code>). If the tag holds an image index or manifest list with no <code>linux/{arch}</code> entry (attestation manifests don't count), Setup prints a line saying so, rebuilds the image and overwrites the tag. This repairs images pushed by earlier versions. A single-platform manifest does not record its platform, so Setup trusts it.</li>
+<li><code>Map</code>, <code>MapTolerant</code> and <code>Submit</code> make the same check before they launch anything. A wrong-platform image now fails at once with <code>BurstSetupError</code> ("run aji.Setup() again to rebuild it for linux/amd64") instead of as tasks that cannot pull the image about two minutes later.</li>
+<li><code>burst-core image build</code> has <code>--arch amd64|arm64</code> (default <code>amd64</code>) and passes <code>--platform linux/{arch}</code> to docker or podman; <code>internal/docker.BuildOptions</code> has a matching <code>Arch</code> field. <strong>Building amd64 images on an arm64 host runs the Dockerfile's <code>RUN</code> steps under emulation</strong>, which Docker Desktop and Podman machine include; it works but is slower. The tag is still the env hash alone: an image already under the tag is reused whatever its platform, so each architecture needs its own <code>--env-hash</code>. A language library that runs arm64 tasks must now pass <code>--arch arm64</code>; before, it got the host's platform.</li>
+<li><strong>aji callers now need <code>ecr:BatchGetImage</code> on <code>burst-workers-go</code>.</strong> The image check used <code>ecr:DescribeImages</code> before.</li>
+<li>The e2e test <code>TestAjiMapPartialError</code> checks the failed and succeeded counts and each item's error or result. It passed in a run where every item failed.</li>
+</ul>
+<h3 id="removed">Removed<a class="headerlink" href="#removed" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>SPEC.md</code> (pre-implementation spec, out of date), <code>REFACTOR.md</code> (a plan for staRburst) and a stray <code>mnt/</code> spec dump</li>
+<li>Unused e2e helper <code>mapWithWorkerBinary</code></li>
+</ul>
+<h2 id="041-2026-06-07"><a href="https://github.com/burst-core/burst-core/compare/v0.3.0...v0.4.1">0.4.1</a> - 2026-06-07<a class="headerlink" href="#041-2026-06-07" title="Permanent link">&para;</a></h2>
+<p>First tag to include the aji library: 0.4.0 was never tagged, so its changes
+(below) first shipped here.</p>
+<h3 id="added_2">Added<a class="headerlink" href="#added_2" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>burst-core image build</code>: build a worker image and push it to ECR from <code>--dockerfile</code> (its parent directory is the build context) or <code>--build-dir</code>, with <code>--lang</code>, <code>--env-hash</code> and repeatable <code>--build-arg</code></li>
+<li><code>internal/docker</code>: <code>BuildOptions.BuildContext</code> and <code>BuildOptions.DockerfilePath</code> for directory-based builds</li>
+<li>Podman fallback: image builds use <code>podman</code> when <code>docker</code> is not reachable</li>
+<li><code>aji.MapTolerant</code>, <code>aji.PoolMapTolerant</code>, <code>aji.Result[U]</code>: per-item results and errors instead of <code>BurstPartialError</code></li>
+<li><code>aji.WithArch</code>, <code>aji.WithSetupArch</code>: Graviton (arm64) workers; worker image tags are <code>&lt;env-hash&gt;-&lt;arch&gt;</code> so amd64 and arm64 images coexist</li>
+<li><code>aji.WithWorkerBinaryPath</code>: override the binary used for the env hash (e.g. a pre-built linux test binary)</li>
+<li><code>aji.Setup()</code> uses a pre-built linux binary passed with <code>WithBinaryPath</code> as-is instead of cross-compiling</li>
+<li>ECS task definitions send worker logs to CloudWatch Logs (<code>/burst/workers</code>, stream prefix <code>burst</code>)</li>
+<li><code>e2e/</code>: aji end-to-end tests against real AWS (<code>BURST_E2E=1</code>)</li>
+<li>README: links to the language libraries</li>
+</ul>
+<h3 id="changed_2">Changed<a class="headerlink" href="#changed_2" title="Permanent link">&para;</a></h3>
+<ul>
+<li>aji worker image is based on <code>gcr.io/distroless/static:nonroot</code> instead of <code>scratch</code>, for CA certificates (TLS to AWS APIs)</li>
+<li>S3 client uses path-style addressing, avoiding redirects when the client and bucket regions differ</li>
+<li>Integration tests run against the <code>substrate</code> AWS emulator instead of live AWS credentials</li>
+</ul>
+<h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Ineffectual assignment in <code>burst-core status</code>; gofmt and goimports formatting across the tree</li>
+</ul>
+<h2 id="040-2026-03-26"><a href="https://github.com/burst-core/burst-core/compare/v0.3.0...4b4ccd675859c7f78d09c6197a6cc92e5f742719">0.4.0</a> - 2026-03-26<a class="headerlink" href="#040-2026-03-26" title="Permanent link">&para;</a></h2>
+<p>Never tagged; these changes first shipped in <a href="https://github.com/burst-core/burst-core/compare/v0.3.0...v0.4.1">0.4.1</a>.</p>
+<h3 id="added_3">Added<a class="headerlink" href="#added_3" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>aji</code> Go cloud bursting library (<code>github.com/scttfrdmn/burst-core/aji</code>)</li>
+<li><strong>Worker-as-binary pattern</strong>: user's own binary IS the worker; registered functions dispatched by name</li>
+<li><code>aji.Register[T,U]</code>, <code>aji.RegisterSimple[T,U]</code>: typed function registry with pointer-based reverse lookup</li>
+<li><code>aji.Map[T,U]</code>: generic top-level map function with full 7-step worker lifecycle</li>
+<li><code>aji.Setup()</code>: cross-compiles caller's binary for linux/amd64, builds scratch Docker image, pushes to ECR; idempotent</li>
+<li><code>aji.IsWorkerMode()</code>, <code>aji.RunWorker()</code>: worker mode detection and dispatch from user's <code>main()</code></li>
+<li><code>aji.Pool</code>, <code>aji.PoolMap[T,U]</code>: reusable cluster (package-level generic due to Go limitations)</li>
+<li><code>aji.Session()</code>, <code>aji.Submit[T,U]</code>, <code>aji.Collect[U]</code>, <code>aji.Attach()</code>: detached session model</li>
+<li><code>aji/executor.go</code>: wave-based ECS task launch, S3 polling loop, concurrent result download</li>
+<li><code>aji/serialize.go</code>: JSON task/result payloads</li>
+<li><code>aji/compile.go</code>: SHA256 env hash from binary mtime+size, cross-compilation, scratch Dockerfile</li>
+<li><code>aji/worker.go</code>: reflection-based function dispatch inside ECS container</li>
+<li><code>internal/aws/ecs.go</code>: <code>RunTaskOptions.ContainerEnvOverrides</code> for per-task environment variable injection</li>
+</ul>
+<h2 id="030-2026-03-26"><a href="https://github.com/burst-core/burst-core/compare/v0.2.0...v0.3.0">0.3.0</a> - 2026-03-26<a class="headerlink" href="#030-2026-03-26" title="Permanent link">&para;</a></h2>
+<h3 id="added_4">Added<a class="headerlink" href="#added_4" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>burst-core session list/status/cleanup</code>: session management CLI subcommands with <code>--force</code>, <code>--all</code>, <code>--older-than</code> flags</li>
+<li><code>burst-core image list/prune</code>: ECR image management CLI subcommands</li>
+<li><code>burst-core quota check</code>: Fargate vCPU quota display with Service Quotas console link</li>
+<li><code>burst-core cost report [--days N]</code>: AWS Cost Explorer daily cost breakdown; graceful <code>ErrCEPermissionDenied</code> handling</li>
+<li><code>internal/session</code>: <code>ReadManifest</code>, <code>WriteManifest</code>, <code>ListSessions</code> (sorted newest-first), <code>DeleteSession</code>; accepts a <code>S3Client</code> interface for testability</li>
+<li><code>internal/docker</code>: <code>BuildAndPush</code> — idempotent Docker build + ECR push with <code>[docker]</code>/<code>[ecr]</code> prefixed streaming output; <code>ECRClient</code> interface for testability</li>
+<li><code>internal/aws/ce</code>: <code>CostExplorerClient.GetBurstCosts</code> with <code>ErrCEPermissionDenied</code> sentinel</li>
+<li><code>internal/aws</code>: <code>ECRClient.ListImages</code>, <code>ECRClient.DeleteImages</code>, <code>ECRClient.ImageDetail</code></li>
+</ul>
+<h2 id="020-2026-03-26"><a href="https://github.com/burst-core/burst-core/compare/v0.1.0...v0.2.0">0.2.0</a> - 2026-03-26<a class="headerlink" href="#020-2026-03-26" title="Permanent link">&para;</a></h2>
+<h3 id="added_5">Added<a class="headerlink" href="#added_5" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>burst-core setup</code>: idempotent 7-step AWS provisioning (S3, IAM, ECS, Fargate quota check, config write)</li>
+<li><code>burst-core teardown --force</code>: full resource cleanup with per-step error reporting (ECR, ECS task definitions, ECS cluster, IAM roles, S3 bucket, config file)</li>
+<li><code>burst-core status</code>: verify all provisioned resources with formatted output; <code>--json</code> flag for structured output</li>
+<li><code>burst-core version</code>: print binary version (injected at build time via ldflags)</li>
+<li>Global flags: <code>--region</code>, <code>--profile</code>, <code>--json</code>, <code>--bucket</code></li>
+<li><code>internal/aws/sts</code>: <code>STSClient.GetCallerIdentity</code> for credential validation and account ID extraction</li>
+<li><code>internal/aws</code>: <code>ECRClient.DeleteRepository</code>, <code>ECRClient.ListBurstRepositories</code>, <code>ECRClient.ImageCount</code></li>
+<li><code>internal/aws</code>: <code>ECSClient.DeleteCluster</code>, <code>ECSClient.ClusterStatus</code>, <code>ECSClient.ListTaskDefinitionFamilies</code>, <code>ECSClient.DeregisterAllRevisions</code></li>
+<li><code>internal/aws</code>: <code>IAMClient.RoleExists</code>, <code>IAMClient.DeleteRole</code> (detaches all policies before deletion)</li>
+<li><code>internal/aws</code>: <code>S3Client.EmptyAndDeleteBucket</code> (paginated deletion then bucket removal)</li>
+<li><code>internal/config</code>: exported <code>ConfigPath()</code> function</li>
+</ul>
+<h2 id="010-2026-03-26"><a href="https://github.com/burst-core/burst-core/releases/tag/v0.1.0">0.1.0</a> - 2026-03-26<a class="headerlink" href="#010-2026-03-26" title="Permanent link">&para;</a></h2>
+<h3 id="added_6">Added<a class="headerlink" href="#added_6" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>pkg/protocol</code>: canonical <code>SessionStatus</code> and <code>Manifest</code> structs shared by all burst family libraries</li>
+<li><code>pkg/protocol</code>: 5 error types — <code>BurstPartialError</code>, <code>BurstQuotaError</code>, <code>BurstCostLimitError</code>, <code>BurstTimeoutError</code>, <code>BurstSetupError</code></li>
+<li><code>pkg/protocol</code>: S3 key schema helpers (<code>S3Keys</code>, <code>SessionKeys</code>), session ID generation, task ID formatting</li>
+<li><code>internal/config</code>: <code>Config</code> struct with <code>Load</code>, <code>Save</code> (0600 permissions), <code>Validate</code>; sensible defaults</li>
+<li><code>internal/aws</code>: <code>S3Client</code> — idempotent bucket creation with SSE-S3 encryption, public access block, lifecycle rules</li>
+<li><code>internal/aws</code>: <code>IAMClient</code> — idempotent <code>burst-execution-role</code> and <code>burst-task-role</code> provisioning</li>
+<li><code>internal/aws</code>: <code>ECRClient</code> — idempotent repository creation, image existence check, auth token</li>
+<li><code>internal/aws</code>: <code>ECSClient</code> — cluster/task-definition/run-task/describe-tasks/stop-task operations</li>
+<li><code>internal/aws</code>: <code>VPCClient</code> — default VPC subnet and security group lookup</li>
+<li><code>internal/aws</code>: <code>QuotaClient</code> — Fargate on-demand and Spot vCPU quota lookup</li>
+<li><code>internal/cost</code>: <code>EstimateCost</code>, <code>EstimateCostPerHour</code>, and all canonical display format functions matching ARCHITECTURE.md exactly</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Scott Friedman &middot; Apache-2.0. burst-core is an independent open-source project &mdash; not sponsored by, endorsed by, or affiliated with Amazon or AWS. See the <a href="/disclaimer/">full disclaimer</a>.
+
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "navigation.sections", "navigation.tabs", "navigation.indexes"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,2371 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Cloud bursting for every language, in your own AWS account">
+      
+      
+      
+        <link rel="canonical" href="https://burst-core.dev/aji/api/">
+      
+      
+        <link rel="prev" href="../quickstart/">
+      
+      
+        <link rel="next" href="../sessions/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>API reference - burst-core</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Atkinson+Hyperlegible:300,300i,400,400i,700,700i%7CAtkinson+Hyperlegible+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Atkinson Hyperlegible";--md-code-font:"Atkinson Hyperlegible Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <meta name="go-import" content="burst-core.dev/burst-core git https://github.com/burst-core/burst-core">
+  <meta name="go-source" content="burst-core.dev/burst-core https://github.com/burst-core/burst-core https://github.com/burst-core/burst-core/tree/main{/dir} https://github.com/burst-core/burst-core/blob/main{/dir}/{file}#L{line}">
+
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#aji-api-reference" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="burst-core" class="md-header__button md-logo" aria-label="burst-core" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            burst-core
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              API reference
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/burst-core/burst-core" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    burst-core/burst-core
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../why/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Why burst-core
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../installation/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../burst-core/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  burst-core
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Libraries
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../contributing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contributing
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../disclaimer/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Disclaimer
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="burst-core" class="md-nav__button md-logo" aria-label="burst-core" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    burst-core
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/burst-core/burst-core" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    burst-core/burst-core
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../why/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why burst-core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../teardown/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Teardown
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../burst-core/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    burst-core
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    burst-core
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../burst-core/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../burst-core/changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Libraries
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Libraries
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    aji (Go)
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_1" id="__nav_5_1_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_1_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    aji (Go)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#registering-functions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Registering functions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Registering functions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#func-registert-u-anyname-string-fn-funct-u-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func Register[T, U any](name string, fn func(T) (U, error))
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-registersimplet-u-anyname-string-fn-funct-u" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func RegisterSimple[T, U any](name string, fn func(T) U)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-a-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running a map
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Running a map">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#func-mapt-u-anyctx-contextcontext-items-t-fn-funct-u-error-opts-option-u-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts ...Option) ([]U, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-maptolerantt-u-anyctx-contextcontext-items-t-fn-funct-u-error-opts-option-resultu-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts ...Option) ([]Result[U], error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#type-resultu-any-struct-value-u-err-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        type Result[U any] struct { Value U; Err error }
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Options
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#building-the-worker-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Building the worker image
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Building the worker image">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#func-setupctx-contextcontext-opts-setupoption-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func Setup(ctx context.Context, opts ...SetupOption) error
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-buildworkerbinaryctx-contextcontext-pkgdir-outpath-arch-string-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func BuildWorkerBinary(ctx context.Context, pkgDir, outPath, arch string) error
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-envhashbinarypath-string-string-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func EnvHash(binaryPath string) (string, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-workerdockerfile-string" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func WorkerDockerfile() string
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pools
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pools">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#func-newpoolctx-contextcontext-opts-option-pool-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func NewPool(ctx context.Context, opts ...Option) (*Pool, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-poolmapt-u-anyctx-contextcontext-p-pool-items-t-fn-funct-u-error-u-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func PoolMap[T, U any](ctx context.Context, p *Pool, items []T, fn func(T) (U, error)) ([]U, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-poolmaptolerantt-u-anyctx-contextcontext-p-pool-items-t-fn-funct-u-error-resultu-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func PoolMapTolerant[T, U any](ctx context.Context, p *Pool, items []T, fn func(T) (U, error)) ([]Result[U], error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-p-pool-shutdown_-contextcontext-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func (p *Pool) Shutdown(_ context.Context) error
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#detached-sessions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Detached sessions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Detached sessions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#func-sessionctx-contextcontext-opts-option-detachedsession-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func Session(ctx context.Context, opts ...Option) (*DetachedSession, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-submitt-u-anyctx-contextcontext-s-detachedsession-items-t-fn-funct-u-error-string-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn func(T) (U, error)) (string, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-attachctx-contextcontext-sessionid-string-detachedsession-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func Attach(ctx context.Context, sessionID string) (*DetachedSession, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-collectu-anyctx-contextcontext-s-detachedsession-u-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func Collect[U any](ctx context.Context, s *DetachedSession) ([]U, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-s-detachedsession-statusctx-contextcontext-protocolsessionstatus-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func (s *DetachedSession) Status(ctx context.Context) (*protocol.SessionStatus, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-s-detachedsession-cleanupctx-contextcontext-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func (s *DetachedSession) Cleanup(ctx context.Context) error
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worker-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worker mode
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worker mode">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#func-isworkermode-bool" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func IsWorkerMode() bool
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-runworkerctx-contextcontext-int" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func RunWorker(ctx context.Context) int
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#error-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Error types
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#wire-format-helpers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wire format helpers
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Detached sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../worker-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/adder" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    adder (Python)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/stet" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    stet (TypeScript)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/Fatou.jl" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fatou.jl (Julia)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://starburst.ing" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    staRburst (R)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/ferro" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ferro (Rust)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/kopi" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    kopi (Java / Scala)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/scttfrdmn/tacet" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tacet (.NET)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../disclaimer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disclaimer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#registering-functions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Registering functions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Registering functions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#func-registert-u-anyname-string-fn-funct-u-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func Register[T, U any](name string, fn func(T) (U, error))
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-registersimplet-u-anyname-string-fn-funct-u" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func RegisterSimple[T, U any](name string, fn func(T) U)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-a-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running a map
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Running a map">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#func-mapt-u-anyctx-contextcontext-items-t-fn-funct-u-error-opts-option-u-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts ...Option) ([]U, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-maptolerantt-u-anyctx-contextcontext-items-t-fn-funct-u-error-opts-option-resultu-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts ...Option) ([]Result[U], error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#type-resultu-any-struct-value-u-err-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        type Result[U any] struct { Value U; Err error }
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Options
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#building-the-worker-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Building the worker image
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Building the worker image">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#func-setupctx-contextcontext-opts-setupoption-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func Setup(ctx context.Context, opts ...SetupOption) error
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-buildworkerbinaryctx-contextcontext-pkgdir-outpath-arch-string-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func BuildWorkerBinary(ctx context.Context, pkgDir, outPath, arch string) error
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-envhashbinarypath-string-string-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func EnvHash(binaryPath string) (string, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-workerdockerfile-string" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func WorkerDockerfile() string
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pools
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pools">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#func-newpoolctx-contextcontext-opts-option-pool-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func NewPool(ctx context.Context, opts ...Option) (*Pool, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-poolmapt-u-anyctx-contextcontext-p-pool-items-t-fn-funct-u-error-u-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func PoolMap[T, U any](ctx context.Context, p *Pool, items []T, fn func(T) (U, error)) ([]U, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-poolmaptolerantt-u-anyctx-contextcontext-p-pool-items-t-fn-funct-u-error-resultu-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func PoolMapTolerant[T, U any](ctx context.Context, p *Pool, items []T, fn func(T) (U, error)) ([]Result[U], error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-p-pool-shutdown_-contextcontext-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func (p *Pool) Shutdown(_ context.Context) error
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#detached-sessions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Detached sessions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Detached sessions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#func-sessionctx-contextcontext-opts-option-detachedsession-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func Session(ctx context.Context, opts ...Option) (*DetachedSession, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-submitt-u-anyctx-contextcontext-s-detachedsession-items-t-fn-funct-u-error-string-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn func(T) (U, error)) (string, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-attachctx-contextcontext-sessionid-string-detachedsession-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func Attach(ctx context.Context, sessionID string) (*DetachedSession, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-collectu-anyctx-contextcontext-s-detachedsession-u-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func Collect[U any](ctx context.Context, s *DetachedSession) ([]U, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-s-detachedsession-statusctx-contextcontext-protocolsessionstatus-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func (s *DetachedSession) Status(ctx context.Context) (*protocol.SessionStatus, error)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-s-detachedsession-cleanupctx-contextcontext-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func (s *DetachedSession) Cleanup(ctx context.Context) error
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worker-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worker mode
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worker mode">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#func-isworkermode-bool" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func IsWorkerMode() bool
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#func-runworkerctx-contextcontext-int" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        func RunWorker(ctx context.Context) int
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#error-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Error types
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#wire-format-helpers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wire format helpers
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="aji-api-reference">aji API reference<a class="headerlink" href="#aji-api-reference" title="Permanent link">&para;</a></h1>
+<p>Package <code>github.com/scttfrdmn/burst-core/aji</code>. Signatures are copied from the source; <code>go doc github.com/scttfrdmn/burst-core/aji</code> prints the same information.</p>
+<h2 id="registering-functions">Registering functions<a class="headerlink" href="#registering-functions" title="Permanent link">&para;</a></h2>
+<h3 id="func-registert-u-anyname-string-fn-funct-u-error"><code>func Register[T, U any](name string, fn func(T) (U, error))</code><a class="headerlink" href="#func-registert-u-anyname-string-fn-funct-u-error" title="Permanent link">&para;</a></h3>
+<p>Registers <code>fn</code> under <code>name</code> so workers can run it. Call it before <code>Setup</code> or <code>Map</code>, usually from <code>init()</code>. <code>T</code> and <code>U</code> must be JSON-serializable. <code>name</code> must be unique in the program.</p>
+<p><code>Map</code> finds the name from <code>fn</code>'s code pointer, so register top-level functions: closures made from the same literal, and method values of the same method, share a pointer and can't be told apart (<a href="https://github.com/burst-core/burst-core/issues/85">#85</a>).</p>
+<h3 id="func-registersimplet-u-anyname-string-fn-funct-u"><code>func RegisterSimple[T, U any](name string, fn func(T) U)</code><a class="headerlink" href="#func-registersimplet-u-anyname-string-fn-funct-u" title="Permanent link">&para;</a></h3>
+<p>Registers a function that can't fail by wrapping it to return <code>(U, nil)</code>. The wrapper is what gets registered, and <code>Map</code> can't be given it, so a function registered this way can't currently be mapped (<a href="https://github.com/burst-core/burst-core/issues/85">#85</a>). Use <code>Register</code>.</p>
+<h2 id="running-a-map">Running a map<a class="headerlink" href="#running-a-map" title="Permanent link">&para;</a></h2>
+<h3 id="func-mapt-u-anyctx-contextcontext-items-t-fn-funct-u-error-opts-option-u-error"><code>func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts ...Option) ([]U, error)</code><a class="headerlink" href="#func-mapt-u-anyctx-contextcontext-items-t-fn-funct-u-error-opts-option-u-error" title="Permanent link">&para;</a></h3>
+<p>Splits <code>items</code> into one chunk per worker, runs <code>fn</code> on every item on ECS Fargate, and returns the results in the order of <code>items</code>. <code>fn</code> must be registered. Empty <code>items</code> return an empty slice without reading the config or calling AWS.</p>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>*BurstPartialError</code></td>
+<td>Any item failed, including when all did. A worker that died fails every item in its chunk.</td>
+</tr>
+<tr>
+<td><code>*BurstQuotaError</code></td>
+<td>The Fargate vCPU quota fits no worker. Nothing is launched. (If it fits some, <code>Map</code> prints a warning and uses fewer.)</td>
+</tr>
+<tr>
+<td><code>*BurstCostLimitError</code></td>
+<td>The estimated hourly cost exceeds <code>WithMaxCost</code>. Nothing is launched.</td>
+</tr>
+<tr>
+<td><code>*BurstTimeoutError</code></td>
+<td><code>WithTimeout</code> expired or <code>ctx</code> was done. The session stays in S3.</td>
+</tr>
+<tr>
+<td><code>*BurstSetupError</code></td>
+<td>No config, or no worker image in ECR for this binary and architecture (run <code>Setup</code>), or an image built for the wrong platform.</td>
+</tr>
+<tr>
+<td>other</td>
+<td>Workers, CPU or memory not greater than 0 after merging options and config; AWS errors.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="func-maptolerantt-u-anyctx-contextcontext-items-t-fn-funct-u-error-opts-option-resultu-error"><code>func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts ...Option) ([]Result[U], error)</code><a class="headerlink" href="#func-maptolerantt-u-anyctx-contextcontext-items-t-fn-funct-u-error-opts-option-resultu-error" title="Permanent link">&para;</a></h3>
+<p>Like <code>Map</code>, but never returns <code>BurstPartialError</code>: each item's outcome is in its <code>Result</code>. The error return is only for infrastructure failures (AWS errors, quota, timeouts).</p>
+<h3 id="type-resultu-any-struct-value-u-err-error"><code>type Result[U any] struct { Value U; Err error }</code><a class="headerlink" href="#type-resultu-any-struct-value-u-err-error" title="Permanent link">&para;</a></h3>
+<p>One item's outcome from <code>MapTolerant</code>. <code>Err</code> is nil on success; <code>Value</code> is the zero value when <code>Err</code> is set.</p>
+<h2 id="options">Options<a class="headerlink" href="#options" title="Permanent link">&para;</a></h2>
+<p><code>type Option func(*options)</code> configures <code>Map</code>, <code>MapTolerant</code>, <code>NewPool</code> and <code>Session</code>. An option you pass wins over <code>~/.burst/config.json</code>, which wins over the built-in defaults.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Config key</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WithWorkers(n int)</code></td>
+<td><code>default_workers</code></td>
+<td>10</td>
+<td>Number of Fargate tasks to launch (one chunk each). Capped by the vCPU quota.</td>
+</tr>
+<tr>
+<td><code>WithCPU(cpu int)</code></td>
+<td><code>default_cpu</code></td>
+<td>2</td>
+<td>vCPUs per worker. Must be a Fargate CPU size: 1, 2, 4, 8 or 16.</td>
+</tr>
+<tr>
+<td><code>WithMemory(gb int)</code></td>
+<td><code>default_memory_gb</code></td>
+<td>4</td>
+<td>Memory per worker in GB. Must be valid for the CPU size.</td>
+</tr>
+<tr>
+<td><code>WithArch(arch string)</code></td>
+<td>—</td>
+<td><code>"amd64"</code></td>
+<td><code>"amd64"</code> (x86_64) or <code>"arm64"</code> (Graviton). Needs a matching <code>Setup(WithSetupArch(...))</code> image.</td>
+</tr>
+<tr>
+<td><code>WithSpot(spot bool)</code></td>
+<td><code>spot</code></td>
+<td>false</td>
+<td>Use Fargate Spot. Cheaper; an interrupted worker fails its chunk.</td>
+</tr>
+<tr>
+<td><code>WithTimeout(d time.Duration)</code></td>
+<td>—</td>
+<td>none</td>
+<td>Bound how long <code>Map</code>, <code>MapTolerant</code> and <code>Collect</code> wait.</td>
+</tr>
+<tr>
+<td><code>WithMaxCost(usd float64)</code></td>
+<td><code>max_cost_per_job</code></td>
+<td>none</td>
+<td>Refuse to launch if the <strong>estimated hourly</strong> cost of the requested workers exceeds <code>usd</code>. It is not a cap on the job's total cost (<a href="https://github.com/burst-core/burst-core/issues/87">#87</a>).</td>
+</tr>
+<tr>
+<td><code>WithCostAlert(usd float64)</code></td>
+<td><code>cost_alert_threshold</code></td>
+<td>none</td>
+<td>Print a warning if the estimated hourly cost exceeds <code>usd</code>.</td>
+</tr>
+<tr>
+<td><code>WithRegion(r string)</code></td>
+<td><code>region</code></td>
+<td>from setup</td>
+<td>Override the region.</td>
+</tr>
+<tr>
+<td><code>WithBackend(b string)</code></td>
+<td><code>backend</code></td>
+<td><code>"fargate"</code></td>
+<td>Recorded in the session manifest. Workers always run on Fargate today; <code>"ec2"</code> has no effect (<a href="https://github.com/burst-core/burst-core/issues/86">#86</a>).</td>
+</tr>
+<tr>
+<td><code>WithWorkerBinaryPath(p string)</code></td>
+<td>—</td>
+<td>running binary</td>
+<td>Binary whose env hash names the image to run. Use it when the image was pushed with <code>Setup(WithBinaryPath(p))</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Because unset options are detected by their zero value, <code>WithSpot(false)</code>, <code>WithMaxCost(0)</code> and <code>WithCostAlert(0)</code> can't override a value set in the config file (<a href="https://github.com/burst-core/burst-core/issues/53">#53</a>).</p>
+<h2 id="building-the-worker-image">Building the worker image<a class="headerlink" href="#building-the-worker-image" title="Permanent link">&para;</a></h2>
+<h3 id="func-setupctx-contextcontext-opts-setupoption-error"><code>func Setup(ctx context.Context, opts ...SetupOption) error</code><a class="headerlink" href="#func-setupctx-contextcontext-opts-setupoption-error" title="Permanent link">&para;</a></h3>
+<p>Cross-compiles the program for <code>linux/amd64</code> (or the <code>WithSetupArch</code> architecture), puts it in a distroless image built for that platform, and pushes it to the <code>burst-workers-go</code> ECR repository as <code>{envHash}-{arch}</code>. Skips the build when that tag already exists for that platform; rebuilds and overwrites a tag that holds an image for another platform. Safe to call on every start. It compiles the package in the running binary's directory, so run a built binary, not <code>go run</code> (<a href="https://github.com/burst-core/burst-core/issues/49">#49</a>).</p>
+<table>
+<thead>
+<tr>
+<th>SetupOption</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WithSetupArch(arch string)</code></td>
+<td><code>"amd64"</code> (default) or <code>"arm64"</code>.</td>
+</tr>
+<tr>
+<td><code>WithBinaryPath(p string)</code></td>
+<td>Use this binary instead of the running one. If it is already a <code>linux/{arch}</code> executable it is copied as-is; otherwise its directory is compiled.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="func-buildworkerbinaryctx-contextcontext-pkgdir-outpath-arch-string-error"><code>func BuildWorkerBinary(ctx context.Context, pkgDir, outPath, arch string) error</code><a class="headerlink" href="#func-buildworkerbinaryctx-contextcontext-pkgdir-outpath-arch-string-error" title="Permanent link">&para;</a></h3>
+<p>Cross-compiles the Go package in <code>pkgDir</code> for <code>linux/{arch}</code> with <code>CGO_ENABLED=0</code>, writing <code>outPath</code>. <code>arch</code> is <code>"amd64"</code> or <code>"arm64"</code>.</p>
+<h3 id="func-envhashbinarypath-string-string-error"><code>func EnvHash(binaryPath string) (string, error)</code><a class="headerlink" href="#func-envhashbinarypath-string-string-error" title="Permanent link">&para;</a></h3>
+<p>SHA-256 of the binary's path, modification time and size; the first part of the image tag. It changes whenever the binary is rebuilt.</p>
+<h3 id="func-workerdockerfile-string"><code>func WorkerDockerfile() string</code><a class="headerlink" href="#func-workerdockerfile-string" title="Permanent link">&para;</a></h3>
+<p>The worker image's Dockerfile: <code>gcr.io/distroless/static:nonroot</code>, the binary copied to <code>/worker</code>, and <code>ENTRYPOINT ["/worker", "--aji-worker"]</code>.</p>
+<h2 id="pools">Pools<a class="headerlink" href="#pools" title="Permanent link">&para;</a></h2>
+<h3 id="func-newpoolctx-contextcontext-opts-option-pool-error"><code>func NewPool(ctx context.Context, opts ...Option) (*Pool, error)</code><a class="headerlink" href="#func-newpoolctx-contextcontext-opts-option-pool-error" title="Permanent link">&para;</a></h3>
+<p>A <code>Pool</code> holds options for several maps and validates the config once, at creation.</p>
+<h3 id="func-poolmapt-u-anyctx-contextcontext-p-pool-items-t-fn-funct-u-error-u-error"><code>func PoolMap[T, U any](ctx context.Context, p *Pool, items []T, fn func(T) (U, error)) ([]U, error)</code><a class="headerlink" href="#func-poolmapt-u-anyctx-contextcontext-p-pool-items-t-fn-funct-u-error-u-error" title="Permanent link">&para;</a></h3>
+<h3 id="func-poolmaptolerantt-u-anyctx-contextcontext-p-pool-items-t-fn-funct-u-error-resultu-error"><code>func PoolMapTolerant[T, U any](ctx context.Context, p *Pool, items []T, fn func(T) (U, error)) ([]Result[U], error)</code><a class="headerlink" href="#func-poolmaptolerantt-u-anyctx-contextcontext-p-pool-items-t-fn-funct-u-error-resultu-error" title="Permanent link">&para;</a></h3>
+<p><code>Map</code> and <code>MapTolerant</code> with the pool's options. Each call still launches its own workers; workers are not kept warm between calls.</p>
+<h3 id="func-p-pool-shutdown_-contextcontext-error"><code>func (p *Pool) Shutdown(_ context.Context) error</code><a class="headerlink" href="#func-p-pool-shutdown_-contextcontext-error" title="Permanent link">&para;</a></h3>
+<p>Currently does nothing; call it anyway for forward compatibility.</p>
+<h2 id="detached-sessions">Detached sessions<a class="headerlink" href="#detached-sessions" title="Permanent link">&para;</a></h2>
+<p>See <a href="../sessions/">Detached sessions</a> for the workflow.</p>
+<h3 id="func-sessionctx-contextcontext-opts-option-detachedsession-error"><code>func Session(ctx context.Context, opts ...Option) (*DetachedSession, error)</code><a class="headerlink" href="#func-sessionctx-contextcontext-opts-option-detachedsession-error" title="Permanent link">&para;</a></h3>
+<p>Creates a session with the given options. Nothing runs until <code>Submit</code>.</p>
+<h3 id="func-submitt-u-anyctx-contextcontext-s-detachedsession-items-t-fn-funct-u-error-string-error"><code>func Submit[T, U any](ctx context.Context, s *DetachedSession, items []T, fn func(T) (U, error)) (string, error)</code><a class="headerlink" href="#func-submitt-u-anyctx-contextcontext-s-detachedsession-items-t-fn-funct-u-error-string-error" title="Permanent link">&para;</a></h3>
+<p>Uploads the tasks, launches the workers and returns the session ID. The calling process can exit afterwards. Returns <code>BurstSetupError</code> before writing to S3 if the worker image is missing. Empty <code>items</code> are an error.</p>
+<h3 id="func-attachctx-contextcontext-sessionid-string-detachedsession-error"><code>func Attach(ctx context.Context, sessionID string) (*DetachedSession, error)</code><a class="headerlink" href="#func-attachctx-contextcontext-sessionid-string-detachedsession-error" title="Permanent link">&para;</a></h3>
+<p>Reconnects to a session whose manifest is still in S3.</p>
+<h3 id="func-collectu-anyctx-contextcontext-s-detachedsession-u-error"><code>func Collect[U any](ctx context.Context, s *DetachedSession) ([]U, error)</code><a class="headerlink" href="#func-collectu-anyctx-contextcontext-s-detachedsession-u-error" title="Permanent link">&para;</a></h3>
+<p>Waits for every task and returns the results in item order, with the same errors as <code>Map</code>.</p>
+<h3 id="func-s-detachedsession-statusctx-contextcontext-protocolsessionstatus-error"><code>func (s *DetachedSession) Status(ctx context.Context) (*protocol.SessionStatus, error)</code><a class="headerlink" href="#func-s-detachedsession-statusctx-contextcontext-protocolsessionstatus-error" title="Permanent link">&para;</a></h3>
+<p>The session's current status and task counts, without waiting.</p>
+<h3 id="func-s-detachedsession-cleanupctx-contextcontext-error"><code>func (s *DetachedSession) Cleanup(ctx context.Context) error</code><a class="headerlink" href="#func-s-detachedsession-cleanupctx-contextcontext-error" title="Permanent link">&para;</a></h3>
+<p>Deletes the session's S3 artifacts.</p>
+<h2 id="worker-mode">Worker mode<a class="headerlink" href="#worker-mode" title="Permanent link">&para;</a></h2>
+<h3 id="func-isworkermode-bool"><code>func IsWorkerMode() bool</code><a class="headerlink" href="#func-isworkermode-bool" title="Permanent link">&para;</a></h3>
+<p>True when the program was started with <code>--aji-worker</code> or with <code>BURST_WORKER=1</code>. Check it first in <code>main()</code>.</p>
+<h3 id="func-runworkerctx-contextcontext-int"><code>func RunWorker(ctx context.Context) int</code><a class="headerlink" href="#func-runworkerctx-contextcontext-int" title="Permanent link">&para;</a></h3>
+<p>Downloads this worker's task from S3, runs the registered function on each item, uploads the result and returns an exit code for <code>os.Exit</code>. See <a href="../worker-mode/">Worker mode</a>.</p>
+<h2 id="error-types">Error types<a class="headerlink" href="#error-types" title="Permanent link">&para;</a></h2>
+<p>The error types are aliases of the types in <code>pkg/protocol</code>, with the fields every burst library shares. They are returned as pointers; match them with <code>errors.As(err, &amp;target)</code> where <code>target</code> is, for example, <code>*aji.BurstPartialError</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BurstPartialError</code></td>
+<td><code>Results []json.RawMessage</code> (null where an item failed), <code>Errors []string</code> (empty where it succeeded), <code>FailedCount</code>, <code>SuccessCount int</code></td>
+</tr>
+<tr>
+<td><code>BurstQuotaError</code></td>
+<td><code>RequestedWorkers</code>, <code>ActualWorkers int</code>, <code>QuotaName string</code>, <code>QuotaValue float64</code></td>
+</tr>
+<tr>
+<td><code>BurstCostLimitError</code></td>
+<td><code>Limit</code>, <code>EstimatedCost float64</code>, <code>PartialResults []json.RawMessage</code> (currently always empty)</td>
+</tr>
+<tr>
+<td><code>BurstTimeoutError</code></td>
+<td><code>SessionID string</code>, <code>Status *protocol.SessionStatus</code></td>
+</tr>
+<tr>
+<td><code>BurstSetupError</code></td>
+<td><code>Step</code>, <code>Cause</code>, <code>Remediation string</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="wire-format-helpers">Wire format helpers<a class="headerlink" href="#wire-format-helpers" title="Permanent link">&para;</a></h2>
+<p><code>SerializeTask</code>, <code>DeserializeTask</code>, <code>SerializeResult</code>, <code>DeserializeResult</code> and <code>DeserializeItems</code> encode and decode the task and result files described in the <a href="../../burst-core/architecture/">architecture contract</a>. Programs using <code>Map</code> don't need them.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Scott Friedman &middot; Apache-2.0. burst-core is an independent open-source project &mdash; not sponsored by, endorsed by, or affiliated with Amazon or AWS. See the <a href="/disclaimer/">full disclaimer</a>.
+
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "navigation.sections", "navigation.tabs", "navigation.indexes"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
