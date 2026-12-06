@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `docs/install`, the script behind `curl -fsSL https://burst-core.dev/install | sh` ([#82](https://github.com/burst-core/burst-core/issues/82)). It installs the latest release, or `BURST_VERSION`, for macOS or Linux on amd64 or arm64 into `$HOME/.local/bin`, or `BURST_INSTALL_DIR`. It finds the latest release from the `releases/latest` redirect, without an API call, and refuses to install an archive whose SHA-256 doesn't match the release's `checksums.txt`. On other platforms it points to the releases page.
+
 ## [0.4.2] - 2026-12-06
 
 ### Added
