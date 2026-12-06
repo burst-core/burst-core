@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `docs/install`, the script behind `curl -fsSL https://burst-core.dev/install | sh` ([#82](https://github.com/burst-core/burst-core/issues/82)). It installs the latest release, or `BURST_VERSION`, for macOS or Linux on amd64 or arm64 into `$HOME/.local/bin`, or `BURST_INSTALL_DIR`. It finds the latest release from the `releases/latest` redirect, without an API call, and refuses to install an archive whose SHA-256 doesn't match the release's `checksums.txt`. On other platforms it points to the releases page.
 
+### Fixed
+- aji: `WithBackend("ec2")` and `"backend": "ec2"` in `~/.burst/config.json` were accepted and recorded in the session manifest, but workers always ran on Fargate ([#86](https://github.com/burst-core/burst-core/issues/86)). `Map`, `MapTolerant` and `Submit` now return an error for any backend other than `"fargate"` before calling AWS, e.g. `aji: backend "ec2" is not supported; "fargate" is the only backend (set it with WithBackend or "backend" in ~/.burst/config.json)`. `NewPool` and `Session` return it at creation. The `WithBackend` godoc no longer offers `"ec2"`.
+
 ## [0.4.2] - 2026-12-06
 
 ### Added
