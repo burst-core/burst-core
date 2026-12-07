@@ -19,29 +19,36 @@ type quotaGetter interface {
 	GetFargateSpotVCPUQuota(ctx context.Context) (float64, error)
 }
 
-// fargateVCPUQuota returns the name and value of the Fargate vCPU quota that
-// limits a job's workers: the Spot quota for a Spot job if it can be read,
-// otherwise the on-demand quota. The value is 0, meaning unknown, if neither
-// can be read.
-func fargateVCPUQuota(ctx context.Context, qc quotaGetter, spot bool) (name string, vcpu float64) {
-	vcpu, _ = qc.GetFargateOnDemandVCPUQuota(ctx)
+// fargateQuota is the Fargate vCPU quota that limits a job's workers.
+type fargateQuota struct {
+	name  string  // as reported in BurstQuotaError.QuotaName
+	vcpu  float64 // the quota's value; when known, 0 is a real 0
+	known bool    // false if Service Quotas had no value or could not be read
+}
+
+// fargateVCPUQuota returns the Fargate vCPU quota that limits a job's
+// workers: the Spot quota for a Spot job if it can be read, otherwise the
+// on-demand quota. It is unknown if neither can be read, which includes
+// Service Quotas having no value for it (ErrQuotaNotFound).
+func fargateVCPUQuota(ctx context.Context, qc quotaGetter, spot bool) fargateQuota {
 	if spot {
 		if v, err := qc.GetFargateSpotVCPUQuota(ctx); err == nil {
-			return quotaNameSpot, v
+			return fargateQuota{name: quotaNameSpot, vcpu: v, known: true}
 		}
 	}
-	return quotaNameOnDemand, vcpu
+	v, err := qc.GetFargateOnDemandVCPUQuota(ctx)
+	return fargateQuota{name: quotaNameOnDemand, vcpu: v, known: err == nil}
 }
 
 // workersWithinQuota returns how many of the requested workers, at cpu vCPUs
-// each, fit in a vCPU quota of quotaVCPU. A quota of 0 is unknown and allows
-// all of them. If not even one worker fits, it returns BurstQuotaError with
-// ActualWorkers 0.
-func workersWithinQuota(requested, cpu int, quotaName string, quotaVCPU float64) (int, error) {
-	if quotaVCPU <= 0 || cpu <= 0 {
+// each, fit in quota q. An unknown quota allows all of them. If not even one
+// worker fits, including when the quota is a real 0, it returns
+// BurstQuotaError with ActualWorkers 0.
+func workersWithinQuota(requested, cpu int, q fargateQuota) (int, error) {
+	if !q.known || cpu <= 0 {
 		return requested, nil
 	}
-	fit := int(quotaVCPU) / cpu
+	fit := int(q.vcpu) / cpu
 	if fit >= requested {
 		return requested, nil
 	}
@@ -49,8 +56,8 @@ func workersWithinQuota(requested, cpu int, quotaName string, quotaVCPU float64)
 		return 0, &BurstQuotaError{
 			RequestedWorkers: requested,
 			ActualWorkers:    0,
-			QuotaName:        quotaName,
-			QuotaValue:       quotaVCPU,
+			QuotaName:        q.name,
+			QuotaValue:       q.vcpu,
 		}
 	}
 	return fit, nil

@@ -37,6 +37,12 @@ type awsCall struct {
 type fakeAWS struct {
 	t     *testing.T
 	image *internalaws.ImageManifest // what BatchGetImage returns; nil: not found
+	// onDemandVCPU is the Fargate on-demand vCPU quota that GetServiceQuota
+	// reports; nil: NoSuchResourceException, an unknown quota. The Spot quota
+	// is always unknown.
+	onDemandVCPU *float64
+	// runTaskBlocks makes RunTask wait until the client gives up.
+	runTaskBlocks bool
 
 	mu    sync.Mutex
 	calls []awsCall
@@ -61,6 +67,19 @@ func (f *fakeAWS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	target := r.Header.Get("X-Amz-Target")
 	switch {
+	case target == "ServiceQuotasV20190624.GetServiceQuota":
+		f.record(awsCall{op: "servicequotas:GetServiceQuota", body: body})
+		var in struct{ ServiceCode, QuotaCode string }
+		_ = json.Unmarshal(body, &in)
+		if f.onDemandVCPU == nil || in.QuotaCode != internalaws.QuotaFargateOnDemandVCPU {
+			writeAWSJSON(w, http.StatusBadRequest, `{"__type":"NoSuchResourceException","message":"no such quota"}`)
+			return
+		}
+		out, _ := json.Marshal(map[string]any{"Quota": map[string]any{
+			"ServiceCode": in.ServiceCode, "QuotaCode": in.QuotaCode, "Value": *f.onDemandVCPU,
+		}})
+		writeAWSJSON(w, http.StatusOK, string(out))
+		return
 	case strings.HasPrefix(target, "AmazonEC2ContainerRegistry_V20150921."):
 		op := "ecr:" + strings.TrimPrefix(target, "AmazonEC2ContainerRegistry_V20150921.")
 		f.record(awsCall{op: op, body: body})
@@ -91,6 +110,10 @@ func (f *fakeAWS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeAWSJSON(w, http.StatusOK, `{"taskDefinition":{"taskDefinitionArn":"arn:aws:ecs:us-east-1:123456789012:task-definition/burst-x:1"}}`)
 			return
 		case "ecs:RunTask":
+			if f.runTaskBlocks {
+				<-r.Context().Done()
+				return
+			}
 			writeAWSJSON(w, http.StatusOK, `{"tasks":[{"taskArn":"arn:aws:ecs:us-east-1:123456789012:task/burst-cluster/abc"}],"failures":[]}`)
 			return
 		}
@@ -133,6 +156,18 @@ func writeAWSJSON(w http.ResponseWriter, status int, body string) {
 // and at fake, and returns Session(opts...).
 func fakeAWSSession(t *testing.T, fake *fakeAWS, opts ...Option) *DetachedSession {
 	t.Helper()
+	useFakeAWS(t, fake, nil)
+	s, err := Session(context.Background(), opts...)
+	if err != nil {
+		t.Fatalf("Session: %v", err)
+	}
+	return s
+}
+
+// useFakeAWS points the burst config and the AWS SDK at a temporary HOME and
+// at fake. edit, if not nil, adjusts the config before it is written.
+func useFakeAWS(t *testing.T, fake *fakeAWS, edit func(*internalconfig.Config)) {
+	t.Helper()
 	srv := httptest.NewServer(fake)
 	t.Cleanup(srv.Close)
 
@@ -159,14 +194,12 @@ func fakeAWSSession(t *testing.T, fake *fakeAWS, opts ...Option) *DetachedSessio
 		DefaultMemoryGB:  2,
 		DefaultWorkers:   2,
 	}
+	if edit != nil {
+		edit(cfg)
+	}
 	if err := cfg.Save(); err != nil {
 		t.Fatalf("writing config: %v", err)
 	}
-	s, err := Session(context.Background(), opts...)
-	if err != nil {
-		t.Fatalf("Session: %v", err)
-	}
-	return s
 }
 
 func submitTestDouble(x int) (int, error) { return 2 * x, nil }
