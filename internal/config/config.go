@@ -32,7 +32,7 @@ type Config struct {
 	DefaultWorkers     int     `json:"default_workers"`
 	MaxCostPerJob      float64 `json:"max_cost_per_job"`     // 0 = no limit
 	CostAlertThreshold float64 `json:"cost_alert_threshold"` // 0 = no alert
-	Backend            string  `json:"backend"`              // fargate|ec2
+	Backend            string  `json:"backend"`              // "fargate", the only backend aji supports
 	Spot               bool    `json:"spot"`
 	FargateQuotaVCPU   float64 `json:"fargate_quota_vcpu"`
 

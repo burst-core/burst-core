@@ -60,7 +60,10 @@ func WithCPU(cpu int) Option { return func(o *options) { o.CPU = cpu } }
 // WithMemory sets the memory in GB per worker.
 func WithMemory(gb int) Option { return func(o *options) { o.MemoryGB = gb } }
 
-// WithBackend sets the compute backend: "fargate" (default) or "ec2".
+// WithBackend sets the compute backend. "fargate", the default, is the only
+// backend; there is no EC2 backend yet. Map, MapTolerant, Submit, NewPool and
+// Session return an error for any other value, such as "ec2", before calling
+// AWS, and check "backend" in ~/.burst/config.json the same way.
 func WithBackend(b string) Option { return func(o *options) { o.Backend = b } }
 
 // WithSpot enables Fargate Spot for lower cost (with possible interruption).
@@ -145,11 +148,28 @@ func applyConfig(o *options) (*internalconfig.Config, error) {
 	return cfg, nil
 }
 
-// validateResources returns an error unless the worker count, vCPUs and
-// memory per worker are all greater than 0. Call it after applyConfig, on the
-// merged options.
+// supportedBackend is the only compute backend aji launches workers on.
+const supportedBackend = "fargate"
+
+// validateBackend returns an error unless backend is "fargate", or empty,
+// which means the default. RunTask only launches Fargate tasks, so any other
+// value would be recorded in the manifest and then ignored.
+func validateBackend(backend string) error {
+	if backend == "" || backend == supportedBackend {
+		return nil
+	}
+	return fmt.Errorf("aji: backend %q is not supported; %q is the only backend (set it with WithBackend or \"backend\" in ~/.burst/config.json)",
+		backend, supportedBackend)
+}
+
+// validateResources returns an error unless the backend is supported and the
+// worker count, vCPUs and memory per worker are all greater than 0. Call it
+// after applyConfig, on the merged options.
 func validateResources(o *options) error {
 	var errs []error
+	if err := validateBackend(o.Backend); err != nil {
+		errs = append(errs, err)
+	}
 	check := func(what string, v int, option, key string) {
 		if v <= 0 {
 			errs = append(errs, fmt.Errorf("aji: %s must be greater than 0, got %d (set it with %s or %s in ~/.burst/config.json)", what, v, option, key))
