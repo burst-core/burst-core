@@ -59,9 +59,12 @@ func runSetup(cmd *cobra.Command, args []string) {
 	cfgPath, _ := config.ConfigPath()
 	existing, err := config.Load()
 	if err != nil {
-		if !errors.Is(err, config.ErrNotFound) && rootFlags.bucket == "" {
-			exitWithCode(2, fmt.Sprintf("%s  %s: %v\n     Fix or remove %s, or pass --bucket <name>.",
-				cross(), label("existing config"), err, cfgPath))
+		if !errors.Is(err, config.ErrNotFound) {
+			if rootFlags.bucket == "" {
+				exitWithCode(2, fmt.Sprintf("%s  %s: %v\n     Fix or remove %s, or pass --bucket <name>.",
+					cross(), label("existing config"), err, cfgPath))
+			}
+			fmt.Printf("     %s\n", label(fmt.Sprintf("Cannot read %s (%v); setup will replace it with the defaults", cfgPath, err)))
 		}
 		existing = nil
 	}
@@ -124,20 +127,22 @@ func runSetup(cmd *cobra.Command, args []string) {
 		fmt.Printf("  %s  %s: %.0f vCPUs on-demand\n", check(), label("Fargate quota"), quota)
 	}
 
-	// Step 7: write config
+	// Step 7: write config, keeping the user's settings in an existing one
 	ecrBase := fmt.Sprintf("%s.dkr.ecr.%s.amazonaws.com", identity.AccountID, region)
-	cfg2 := config.DefaultConfig()
-	cfg2.Region = region
-	cfg2.S3Bucket = bucketName
-	cfg2.ECSCluster = "burst-cluster"
-	cfg2.ECRBaseURI = ecrBase
-	cfg2.ExecutionRoleARN = execRoleARN
-	cfg2.TaskRoleARN = taskRoleARN
-
-	if err := cfg2.Save(); err != nil {
+	if err := saveSetupConfig(existing, config.Provisioned{
+		Region:           region,
+		S3Bucket:         bucketName,
+		ECSCluster:       "burst-cluster",
+		ECRBaseURI:       ecrBase,
+		ExecutionRoleARN: execRoleARN,
+		TaskRoleARN:      taskRoleARN,
+	}); err != nil {
 		exitWithCode(2, fmt.Sprintf("%s  %s: %v", cross(), label("config"), err))
 	}
 	fmt.Printf("  %s  %s: %s\n", check(), label("Config saved"), cfgPath)
+	if existing != nil {
+		fmt.Printf("     %s\n", label("Kept your default_*, max_cost_per_job, cost_alert_threshold, backend and spot settings"))
+	}
 
 	if rootFlags.json {
 		out := map[string]any{
@@ -155,4 +160,12 @@ func runSetup(cmd *cobra.Command, args []string) {
 	}
 
 	fmt.Printf("\nburst-core setup complete. Run `burst-core status` to verify.\n")
+}
+
+// saveSetupConfig saves ~/.burst/config.json for a setup run: existing, the
+// loaded config or nil if there is none or it could not be read, with only
+// the fields setup provisions replaced by p. The user's settings, such as
+// max_cost_per_job, and keys burst-core does not know are kept.
+func saveSetupConfig(existing *config.Config, p config.Provisioned) error {
+	return config.MergeSetup(existing, p).Save()
 }

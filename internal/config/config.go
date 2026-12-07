@@ -2,11 +2,14 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -32,6 +35,11 @@ type Config struct {
 	Backend            string  `json:"backend"`              // "fargate", the only backend aji supports
 	Spot               bool    `json:"spot"`
 	FargateQuotaVCPU   float64 `json:"fargate_quota_vcpu"`
+
+	// extra holds the keys of the loaded file that Config has no field for,
+	// such as settings of another burst library or of a newer burst-core.
+	// Save writes them back unchanged.
+	extra map[string]json.RawMessage
 }
 
 // ConfigPath returns the path to the config file (~/.burst/config.json).
@@ -70,6 +78,19 @@ func loadFrom(path string) (*Config, error) {
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("parsing config: %w", err)
 	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, fmt.Errorf("parsing config: %w", err)
+	}
+	known := configKeys()
+	for k := range raw {
+		if known[strings.ToLower(k)] {
+			delete(raw, k)
+		}
+	}
+	if len(raw) > 0 {
+		cfg.extra = raw
+	}
 
 	applyDefaults(&cfg)
 	return &cfg, nil
@@ -95,12 +116,57 @@ func saveTo(c *Config, path string) error {
 	if err != nil {
 		return fmt.Errorf("encoding config: %w", err)
 	}
+	if len(c.extra) > 0 {
+		if data, err = appendExtraKeys(data, c.extra); err != nil {
+			return fmt.Errorf("encoding config: %w", err)
+		}
+	}
 
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		return fmt.Errorf("writing config: %w", err)
 	}
 
 	return os.Chmod(path, 0600)
+}
+
+// configKeys returns the JSON keys of Config's fields, in lower case:
+// encoding/json matches keys to fields case-insensitively, so "Region" in a
+// file sets the region too and is not an extra key.
+func configKeys() map[string]bool {
+	data, _ := json.Marshal(Config{})
+	var fields map[string]json.RawMessage
+	_ = json.Unmarshal(data, &fields)
+	keys := make(map[string]bool, len(fields))
+	for k := range fields {
+		keys[strings.ToLower(k)] = true
+	}
+	return keys
+}
+
+// appendExtraKeys adds extra to data, the indented JSON of a Config, after
+// its fields and in key order, so Config's fields keep their order. Keys
+// that match a field are skipped: the field's value wins.
+func appendExtraKeys(data []byte, extra map[string]json.RawMessage) ([]byte, error) {
+	known := configKeys()
+	var b bytes.Buffer
+	b.Write(bytes.TrimSuffix(data, []byte("\n}")))
+	for _, k := range slices.Sorted(maps.Keys(extra)) {
+		if known[strings.ToLower(k)] {
+			continue
+		}
+		name, err := json.Marshal(k)
+		if err != nil {
+			return nil, err
+		}
+		b.WriteString(",\n  ")
+		b.Write(name)
+		b.WriteString(": ")
+		if err := json.Indent(&b, extra[k], "  ", "  "); err != nil {
+			return nil, fmt.Errorf("key %s: %w", name, err)
+		}
+	}
+	b.WriteString("\n}")
+	return b.Bytes(), nil
 }
 
 // Validate returns an error if any required fields are missing.
