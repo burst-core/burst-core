@@ -22,8 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `RegisterSimple` returns the registered function, wrapped as `func(T) (U, error)`; pass that to `Map`, `MapTolerant`, `Submit`, `PoolMap` or `PoolMapTolerant`. Each returned function is found by its value, so `RegisterSimple` functions with the same types no longer all map to the last one registered.
   - `Register` panics if its function shares its code pointer with a different function registered under another name. Closures created from one function literal, and method values of one method, share one; `Map` used to send the last name registered, so the workers ran the wrong function. Top-level functions are unaffected, including one function registered under several names (`Map` uses the last).
   - Registering a name again with another function unregisters the old one, which used to keep mapping to the name and run the new function. `Register` and `RegisterSimple` panic on a nil function.
-
-### Fixed
 - aji: `WithBackend("ec2")` and `"backend": "ec2"` in `~/.burst/config.json` were accepted and recorded in the session manifest, but workers always ran on Fargate ([#86](https://github.com/burst-core/burst-core/issues/86)). `Map`, `MapTolerant` and `Submit` now return an error for any backend other than `"fargate"` before calling AWS, e.g. `aji: backend "ec2" is not supported; "fargate" is the only backend (set it with WithBackend or "backend" in ~/.burst/config.json)`. `NewPool` and `Session` return it at creation. The `WithBackend` godoc no longer offers `"ec2"`.
 
 ## [0.4.2] - 2026-12-06
