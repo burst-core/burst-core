@@ -4,7 +4,7 @@ INSTALL_DIR := $(HOME)/.burst/bin
 
 LDFLAGS := -X github.com/scttfrdmn/burst-core/cmd/burst-core/internal/version.Version=$(VERSION)
 
-.PHONY: build build-all test test-integration lint install clean
+.PHONY: build build-all test test-integration lint install docs docs-serve clean
 
 build:
 	go build -ldflags="$(LDFLAGS)" -o $(BINARY) ./cmd/burst-core
@@ -26,6 +26,15 @@ install: build
 	cp $(BINARY) $(INSTALL_DIR)/$(BINARY)
 	@echo "Installed to $(INSTALL_DIR)/$(BINARY)"
 
+# Docs: needs mkdocs-material and mkdocs-monorepo-plugin (see docs/contributing.md).
+# Library pages are composed from clones in the gitignored adder/, stet/, ...
+# directories; docs.yml clones them in CI.
+docs:
+	mkdocs build --strict
+
+docs-serve:
+	mkdocs serve
+
 release:
 	@if [ -z "$(TAG)" ]; then echo "Usage: make release TAG=v0.1.0"; exit 1; fi
 	git tag -s $(TAG) -m "Release $(TAG)"
@@ -33,4 +42,4 @@ release:
 
 clean:
 	rm -f $(BINARY)
-	rm -rf dist/
+	rm -rf dist/ site/
