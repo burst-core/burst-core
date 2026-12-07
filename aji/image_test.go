@@ -351,7 +351,7 @@ func TestSetupAndVerifyAgreeOnTag(t *testing.T) {
 			}
 			// The image is already pushed, so Setup stops after the lookup.
 			reg := &fakeRegistry{images: map[string]internalaws.ImageManifest{img.tag: ociIndex(img.platform())}}
-			uri, err := buildAndPushWorkerImage(context.Background(), reg, img, &strings.Builder{})
+			uri, err := buildAndPushWorkerImage(context.Background(), reg, img, "", &strings.Builder{})
 			if err != nil {
 				t.Fatalf("buildAndPushWorkerImage: %v", err)
 			}
@@ -445,7 +445,7 @@ func TestBuildAndPushWorkerImage_buildsForPlatform(t *testing.T) {
 				reg.images[img.tag] = *tt.existing
 			}
 			var out strings.Builder
-			uri, err := buildAndPushWorkerImage(context.Background(), reg, img, &out)
+			uri, err := buildAndPushWorkerImage(context.Background(), reg, img, "", &out)
 			if err != nil {
 				t.Fatalf("buildAndPushWorkerImage: %v\n%s", err, out.String())
 			}
@@ -508,7 +508,7 @@ func TestBuildAndPushWorkerImage_skipsReadyImage(t *testing.T) {
 				t.Fatal(err)
 			}
 			reg := &fakeRegistry{images: map[string]internalaws.ImageManifest{img.tag: tt.existing}, authToken: "secret"}
-			if _, err := buildAndPushWorkerImage(context.Background(), reg, img, &strings.Builder{}); err != nil {
+			if _, err := buildAndPushWorkerImage(context.Background(), reg, img, "", &strings.Builder{}); err != nil {
 				t.Fatalf("buildAndPushWorkerImage: %v", err)
 			}
 			if got := readLines(t, logPath); got != nil {
@@ -537,7 +537,7 @@ func TestBuildAndPushWorkerImage_podman(t *testing.T) {
 		t.Fatal(err)
 	}
 	reg := &fakeRegistry{authToken: "secret"}
-	uri, err := buildAndPushWorkerImage(context.Background(), reg, img, &strings.Builder{})
+	uri, err := buildAndPushWorkerImage(context.Background(), reg, img, "", &strings.Builder{})
 	if err != nil {
 		t.Fatalf("buildAndPushWorkerImage: %v", err)
 	}
