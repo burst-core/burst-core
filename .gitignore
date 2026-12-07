@@ -35,7 +35,12 @@ go.work.sum
 # Temp files
 tmp/
 
-# Language library repos (managed separately)
+# MkDocs build output
+site/
+__pycache__/
+
+# Language library repos (managed separately; docs.yml clones them here to
+# build burst-core.dev)
 adder/
 stet/
 Fatou.jl/

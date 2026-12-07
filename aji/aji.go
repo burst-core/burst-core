@@ -25,7 +25,8 @@ type Result[U any] struct {
 }
 
 // Map distributes items across AWS ECS workers, calling fn on each item.
-// fn must have been registered with Register() before calling Map().
+// fn must be registered before calling Map(): a function passed to Register,
+// or the function RegisterSimple returned.
 // Results are returned in the same order as items. Empty items return an
 // empty slice without reading the config or calling AWS.
 //

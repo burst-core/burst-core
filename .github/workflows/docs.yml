@@ -1,0 +1,79 @@
+name: Deploy docs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "docs/**"
+      - "overrides/**"
+      - "hooks/**"
+      - "mkdocs.yml"
+      - "ARCHITECTURE.md"
+      - "CHANGELOG.md"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+  # Rebuild daily to pick up library changes.
+  schedule:
+    - cron: "0 6 * * *"
+  # External trigger so library CIs can kick off a rebuild
+  # (their notify-umbrella.yml).
+  repository_dispatch:
+    types: [subproject-updated]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: docs-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Clone libraries
+        run: |
+          set -euo pipefail
+          # Each library's own mkdocs.yml is composed into this site by
+          # mkdocs-monorepo-plugin. Directory -> repository; the directories
+          # are gitignored. Move a repo here when it moves to the org (#37).
+          declare -A REPOS=(
+            [adder]=scttfrdmn/adder
+            [stet]=scttfrdmn/stet
+            [Fatou.jl]=scttfrdmn/Fatou.jl
+            [ferro]=scttfrdmn/ferro
+            [kopi]=scttfrdmn/kopi
+            [tacet]=scttfrdmn/tacet
+          )
+          for dir in "${!REPOS[@]}"; do
+            git clone --depth 1 "https://github.com/${REPOS[$dir]}.git" "$dir"
+          done
+
+      - name: Install docs dependencies
+        run: |
+          pip install --upgrade pip
+          pip install mkdocs-material mkdocs-monorepo-plugin
+
+      - name: Build
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: mkdocs build --strict
+
+      - name: Build and deploy to gh-pages
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdocs gh-deploy --strict --force --clean

@@ -16,6 +16,13 @@
 //	    }
 //	    // ... normal application code
 //	}
+//
+// Map finds a function's registered name from the function value, so
+// register top-level functions with Register. A function without an error
+// result goes through RegisterSimple, which returns the function to pass to
+// Map:
+//
+//	var greet = aji.RegisterSimple("greet", func(name string) string { return "hello " + name })
 package aji
 
 import (
