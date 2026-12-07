@@ -29,6 +29,8 @@ hooks:
   # Fills [[version:NAME]] tokens at build time from each library's latest
   # release, so the version table can't go stale.
   - hooks/versions.py
+  # Fails the build if the go-import tag lands where `go get` can't read it.
+  - hooks/goimport.py
 
 plugins:
   - search
