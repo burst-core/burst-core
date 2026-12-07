@@ -120,7 +120,6 @@ func uploadTasks[T any](ctx context.Context, args uploadArgs, chunks [][]T) erro
 
 type launchOpts struct {
 	ecsc             *internalaws.ECSClient
-	s3c              objectStore
 	imageURI         string
 	sessionID        string
 	bucket           string
@@ -134,13 +133,13 @@ type launchOpts struct {
 	subnets          []string
 	securityGroups   []string
 	spot             bool
-	quotaVCPU        float64
 	arch             string // "amd64" or "arm64"
 }
 
-// launchWorkers registers one ECS task definition per session, then launches tasks in waves.
-// Wave size is determined by the Fargate vCPU quota divided by per-task CPU.
-// Each wave waits for completion before the next wave is launched.
+// launchWorkers registers one ECS task definition per session, then launches
+// one task per chunk and returns without waiting for them. Map, MapTolerant
+// and Submit fit the worker count, and with it the chunk count, to the vCPU
+// quota first, so every task can run at once.
 func launchWorkers(ctx context.Context, opts launchOpts) error {
 	// One family per session; ListSessionTasks finds the session's tasks by it.
 	family := internalaws.SessionTaskFamily(opts.sessionID)
@@ -158,50 +157,22 @@ func launchWorkers(ctx context.Context, opts launchOpts) error {
 		return fmt.Errorf("registering task definition: %w", err)
 	}
 
-	// Wave size: floor(quota vCPUs / per-task CPUs), capped at taskCount
-	waveSize := opts.taskCount
-	if opts.quotaVCPU > 0 && opts.cpu > 0 {
-		ws := int(opts.quotaVCPU) / opts.cpu
-		if ws > 0 && ws < waveSize {
-			waveSize = ws
-		}
-	}
-
-	for launched := 0; launched < opts.taskCount; launched += waveSize {
-		end := launched + waveSize
-		if end > opts.taskCount {
-			end = opts.taskCount
-		}
-		for i := launched; i < end; i++ {
-			taskID := protocol.TaskID(i)
-			_, err := opts.ecsc.RunTask(ctx, internalaws.RunTaskOptions{
-				TaskDefinitionARN: taskDefARN,
-				Subnets:           opts.subnets,
-				SecurityGroups:    opts.securityGroups,
-				UseSpot:           opts.spot,
-				ContainerEnvOverrides: map[string]string{
-					"BURST_TASK_ID":       taskID,
-					"BURST_FUNCTION_NAME": opts.fnName,
-				},
-				SessionID: opts.sessionID,
-				TaskID:    taskID,
-			})
-			if err != nil {
-				return fmt.Errorf("launching task %s: %w", taskID, err)
-			}
-		}
-		// Wait for this wave before launching the next one
-		if end < opts.taskCount {
-			st := sessionTasks{
-				store:     opts.s3c,
-				ecs:       opts.ecsc,
-				bucket:    opts.bucket,
-				sessionID: opts.sessionID,
-				taskCount: opts.taskCount,
-			}
-			if err := waitForTasks(ctx, st, launched, end); err != nil {
-				return err
-			}
+	for i := range opts.taskCount {
+		taskID := protocol.TaskID(i)
+		_, err := opts.ecsc.RunTask(ctx, internalaws.RunTaskOptions{
+			TaskDefinitionARN: taskDefARN,
+			Subnets:           opts.subnets,
+			SecurityGroups:    opts.securityGroups,
+			UseSpot:           opts.spot,
+			ContainerEnvOverrides: map[string]string{
+				"BURST_TASK_ID":       taskID,
+				"BURST_FUNCTION_NAME": opts.fnName,
+			},
+			SessionID: opts.sessionID,
+			TaskID:    taskID,
+		})
+		if err != nil {
+			return fmt.Errorf("launching task %s: %w", taskID, err)
 		}
 	}
 	return nil
@@ -438,13 +409,6 @@ func stoppedTaskReason(t internalaws.SessionTask) string {
 		msg += fmt.Sprintf(" (exit %d)", *exitCode)
 	}
 	return msg
-}
-
-// waitForTasks waits until tasks [start, end) have a terminal status, with
-// the same ECS liveness checks as pollResults. It returns ctx.Err() if ctx is
-// done first.
-func waitForTasks(ctx context.Context, st sessionTasks, start, end int) error {
-	return newTaskWatcher(st, nil).wait(ctx, start, end)
 }
 
 // countTaskStatuses returns the count of done tasks and failed/partial tasks.

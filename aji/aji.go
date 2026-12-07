@@ -4,13 +4,10 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"time"
 
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 
 	internalaws "github.com/scttfrdmn/burst-core/internal/aws"
-	internalcost "github.com/scttfrdmn/burst-core/internal/cost"
-	internalsession "github.com/scttfrdmn/burst-core/internal/session"
 	"github.com/scttfrdmn/burst-core/pkg/protocol"
 )
 
@@ -57,184 +54,10 @@ func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts .
 	if len(items) == 0 {
 		return []U{}, nil
 	}
-
-	o := &options{}
-	for _, opt := range opts {
-		opt(o)
-	}
-	ctx, cancel := o.withTimeout(ctx)
-	defer cancel()
-	cfg, err := applyConfig(o)
+	payloads, err := runJob(ctx, items, fnName, opts, "calling Map()")
 	if err != nil {
 		return nil, err
 	}
-	if err := validateResources(o); err != nil {
-		return nil, err
-	}
-
-	awsCfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(o.Region))
-	if err != nil {
-		return nil, fmt.Errorf("loading AWS config: %w", err)
-	}
-	s3c := internalaws.NewS3Client(awsCfg)
-	ecsc := internalaws.NewECSClient(awsCfg)
-
-	// Cost check before provisioning anything
-	costPerHour := internalcost.EstimateCostPerHour(o.CPU, o.MemoryGB, o.Workers)
-	if o.MaxCost > 0 && costPerHour > o.MaxCost {
-		return nil, &BurstCostLimitError{
-			Limit:         o.MaxCost,
-			EstimatedCost: costPerHour,
-		}
-	}
-
-	// Quota check: fewer workers if the vCPU quota is short, an error if none fit
-	quotaName, quotaVCPU := fargateVCPUQuota(ctx, internalaws.NewQuotaClient(awsCfg), o.Spot)
-	actualWorkers, err := workersWithinQuota(o.Workers, o.CPU, quotaName, quotaVCPU)
-	if err != nil {
-		return nil, err
-	}
-	if actualWorkers < o.Workers {
-		lines := internalcost.QuotaWarningLines(o.Workers, actualWorkers, float64(o.Workers*o.CPU), float64(actualWorkers*o.CPU))
-		fmt.Fprintln(os.Stdout, lines[0])
-		fmt.Fprintln(os.Stdout, lines[1])
-	}
-	if o.CostAlert > 0 && costPerHour > o.CostAlert {
-		fmt.Fprintln(os.Stdout, internalcost.CostAlertLine(o.CostAlert))
-	}
-
-	// Print start banner
-	fmt.Fprintln(os.Stdout, internalcost.StartLine(actualWorkers))
-	fmt.Fprintln(os.Stdout, internalcost.CostEstimateLine(costPerHour))
-	fmt.Fprintln(os.Stdout, internalcost.ProcessingLine(len(items), actualWorkers))
-
-	// Chunk items
-	chunks := chunkItems(items, actualWorkers)
-	fmt.Fprintln(os.Stdout, internalcost.ChunksLine(len(chunks), avgChunkSize(len(items), len(chunks))))
-
-	// Generate session ID and write manifest
-	sessionID := protocol.GenerateSessionID(protocol.LangGo)
-	now := time.Now().UTC()
-
-	// Resolve the worker image and verify it is in ECR
-	img, err := resolveWorkerImage(o.BinaryPath, o.Arch)
-	if err != nil {
-		return nil, err
-	}
-	ecrc := internalaws.NewECRClient(awsCfg, extractAccountID(cfg.ECRBaseURI))
-	if err := verifyWorkerImage(ctx, ecrc, img, "calling Map()"); err != nil {
-		return nil, err
-	}
-	imageURI := img.uri(cfg.ECRBaseURI)
-
-	m := &protocol.Manifest{
-		SessionStatus: protocol.SessionStatus{
-			SessionID:    sessionID,
-			Language:     "go",
-			Status:       protocol.StatusInitializing,
-			TasksTotal:   len(chunks),
-			CostEstimate: costPerHour,
-			CreatedAt:    now,
-			UpdatedAt:    now,
-		},
-		EnvHash:          img.envHash,
-		LibraryVersion:   version,
-		WorkersRequested: o.Workers,
-		WorkersActual:    actualWorkers,
-		CPU:              o.CPU,
-		MemoryGB:         o.MemoryGB,
-		Backend:          o.Backend,
-		Spot:             o.Spot,
-		Region:           o.Region,
-		ChunkCount:       len(chunks),
-		TaskCount:        len(chunks),
-	}
-	if err := internalsession.WriteManifest(ctx, s3c, cfg.S3Bucket, m); err != nil {
-		return nil, fmt.Errorf("writing manifest: %w", err)
-	}
-
-	// Upload all task files
-	fmt.Fprintln(os.Stdout, "🚀 Submitting tasks...")
-	if err := uploadTasks(ctx, uploadArgs{s3c: s3c, bucket: cfg.S3Bucket, sessionID: sessionID, fnName: fnName}, chunks); err != nil {
-		return nil, err
-	}
-	fmt.Fprintln(os.Stdout, internalcost.SubmittedLine(len(chunks)))
-
-	// Get VPC network info
-	vpcc := internalaws.NewVPCClient(awsCfg)
-	subnets, err := vpcc.GetDefaultVPCSubnets(ctx)
-	if err != nil {
-		return nil, err
-	}
-	sg, err := vpcc.GetDefaultSecurityGroup(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	// Launch workers (wave-based if quota limited)
-	m.Status = protocol.StatusRunning
-	m.UpdatedAt = time.Now().UTC()
-	_ = internalsession.WriteManifest(ctx, s3c, cfg.S3Bucket, m)
-
-	if err := launchWorkers(ctx, launchOpts{
-		ecsc:             ecsc,
-		s3c:              s3c,
-		imageURI:         imageURI,
-		sessionID:        sessionID,
-		bucket:           cfg.S3Bucket,
-		region:           o.Region,
-		fnName:           fnName,
-		taskCount:        len(chunks),
-		cpu:              o.CPU,
-		memoryMB:         o.MemoryGB * 1024,
-		executionRoleARN: cfg.ExecutionRoleARN,
-		taskRoleARN:      cfg.TaskRoleARN,
-		subnets:          subnets,
-		securityGroups:   []string{sg},
-		spot:             o.Spot,
-		quotaVCPU:        quotaVCPU,
-		arch:             img.arch,
-	}); err != nil {
-		return nil, err
-	}
-
-	// Poll until complete; workers whose ECS task stopped are marked failed
-	startTime := time.Now()
-	tasks := sessionTasks{
-		store:     s3c,
-		ecs:       ecsc,
-		bucket:    cfg.S3Bucket,
-		sessionID: sessionID,
-		taskCount: len(chunks),
-	}
-	if err := pollResults(ctx, tasks, os.Stdout); err != nil {
-		return nil, err
-	}
-
-	// Download and assemble results
-	payloads, err := downloadResults(ctx, tasks, chunkSizes(chunks))
-	if err != nil {
-		return nil, err
-	}
-
-	elapsed := time.Since(startTime)
-	fmt.Fprintln(os.Stdout, internalcost.CompletedLine(elapsed))
-
-	actualCost := internalcost.EstimateCost(o.CPU, o.MemoryGB, actualWorkers, elapsed.Hours())
-	fmt.Fprintln(os.Stdout, internalcost.ActualCostLine(actualCost))
-
-	// Update manifest
-	m.Status = protocol.StatusComplete
-	m.CostActual = actualCost
-	m.UpdatedAt = time.Now().UTC()
-	_ = internalsession.WriteManifest(ctx, s3c, cfg.S3Bucket, m)
-
-	// Cleanup task/status files (keep manifest)
-	go cleanupTaskFiles(context.Background(), s3c, cfg.S3Bucket, sessionID, len(chunks))
-	go func() {
-		_ = ecsc.DeregisterAllRevisions(context.Background(), internalaws.SessionTaskFamily(sessionID))
-	}()
-
 	return assembleResults[U](payloads)
 }
 
@@ -255,184 +78,10 @@ func MapTolerant[T, U any](ctx context.Context, items []T, fn func(T) (U, error)
 	if len(items) == 0 {
 		return []Result[U]{}, nil
 	}
-
-	o := &options{}
-	for _, opt := range opts {
-		opt(o)
-	}
-	ctx, cancel := o.withTimeout(ctx)
-	defer cancel()
-	cfg, err := applyConfig(o)
+	payloads, err := runJob(ctx, items, fnName, opts, "calling MapTolerant()")
 	if err != nil {
 		return nil, err
 	}
-	if err := validateResources(o); err != nil {
-		return nil, err
-	}
-
-	awsCfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(o.Region))
-	if err != nil {
-		return nil, fmt.Errorf("loading AWS config: %w", err)
-	}
-	s3c := internalaws.NewS3Client(awsCfg)
-	ecsc := internalaws.NewECSClient(awsCfg)
-
-	// Cost check before provisioning anything
-	costPerHour := internalcost.EstimateCostPerHour(o.CPU, o.MemoryGB, o.Workers)
-	if o.MaxCost > 0 && costPerHour > o.MaxCost {
-		return nil, &BurstCostLimitError{
-			Limit:         o.MaxCost,
-			EstimatedCost: costPerHour,
-		}
-	}
-
-	// Quota check: fewer workers if the vCPU quota is short, an error if none fit
-	quotaName, quotaVCPU := fargateVCPUQuota(ctx, internalaws.NewQuotaClient(awsCfg), o.Spot)
-	actualWorkers, err := workersWithinQuota(o.Workers, o.CPU, quotaName, quotaVCPU)
-	if err != nil {
-		return nil, err
-	}
-	if actualWorkers < o.Workers {
-		lines := internalcost.QuotaWarningLines(o.Workers, actualWorkers, float64(o.Workers*o.CPU), float64(actualWorkers*o.CPU))
-		fmt.Fprintln(os.Stdout, lines[0])
-		fmt.Fprintln(os.Stdout, lines[1])
-	}
-	if o.CostAlert > 0 && costPerHour > o.CostAlert {
-		fmt.Fprintln(os.Stdout, internalcost.CostAlertLine(o.CostAlert))
-	}
-
-	// Print start banner
-	fmt.Fprintln(os.Stdout, internalcost.StartLine(actualWorkers))
-	fmt.Fprintln(os.Stdout, internalcost.CostEstimateLine(costPerHour))
-	fmt.Fprintln(os.Stdout, internalcost.ProcessingLine(len(items), actualWorkers))
-
-	// Chunk items
-	chunks := chunkItems(items, actualWorkers)
-	fmt.Fprintln(os.Stdout, internalcost.ChunksLine(len(chunks), avgChunkSize(len(items), len(chunks))))
-
-	// Generate session ID and write manifest
-	sessionID := protocol.GenerateSessionID(protocol.LangGo)
-	now := time.Now().UTC()
-
-	// Resolve the worker image and verify it is in ECR
-	img, err := resolveWorkerImage(o.BinaryPath, o.Arch)
-	if err != nil {
-		return nil, err
-	}
-	ecrc := internalaws.NewECRClient(awsCfg, extractAccountID(cfg.ECRBaseURI))
-	if err := verifyWorkerImage(ctx, ecrc, img, "calling MapTolerant()"); err != nil {
-		return nil, err
-	}
-	imageURI := img.uri(cfg.ECRBaseURI)
-
-	m := &protocol.Manifest{
-		SessionStatus: protocol.SessionStatus{
-			SessionID:    sessionID,
-			Language:     "go",
-			Status:       protocol.StatusInitializing,
-			TasksTotal:   len(chunks),
-			CostEstimate: costPerHour,
-			CreatedAt:    now,
-			UpdatedAt:    now,
-		},
-		EnvHash:          img.envHash,
-		LibraryVersion:   version,
-		WorkersRequested: o.Workers,
-		WorkersActual:    actualWorkers,
-		CPU:              o.CPU,
-		MemoryGB:         o.MemoryGB,
-		Backend:          o.Backend,
-		Spot:             o.Spot,
-		Region:           o.Region,
-		ChunkCount:       len(chunks),
-		TaskCount:        len(chunks),
-	}
-	if err := internalsession.WriteManifest(ctx, s3c, cfg.S3Bucket, m); err != nil {
-		return nil, fmt.Errorf("writing manifest: %w", err)
-	}
-
-	// Upload all task files
-	fmt.Fprintln(os.Stdout, "🚀 Submitting tasks...")
-	if err := uploadTasks(ctx, uploadArgs{s3c: s3c, bucket: cfg.S3Bucket, sessionID: sessionID, fnName: fnName}, chunks); err != nil {
-		return nil, err
-	}
-	fmt.Fprintln(os.Stdout, internalcost.SubmittedLine(len(chunks)))
-
-	// Get VPC network info
-	vpcc := internalaws.NewVPCClient(awsCfg)
-	subnets, err := vpcc.GetDefaultVPCSubnets(ctx)
-	if err != nil {
-		return nil, err
-	}
-	sg, err := vpcc.GetDefaultSecurityGroup(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	// Launch workers (wave-based if quota limited)
-	m.Status = protocol.StatusRunning
-	m.UpdatedAt = time.Now().UTC()
-	_ = internalsession.WriteManifest(ctx, s3c, cfg.S3Bucket, m)
-
-	if err := launchWorkers(ctx, launchOpts{
-		ecsc:             ecsc,
-		s3c:              s3c,
-		imageURI:         imageURI,
-		sessionID:        sessionID,
-		bucket:           cfg.S3Bucket,
-		region:           o.Region,
-		fnName:           fnName,
-		taskCount:        len(chunks),
-		cpu:              o.CPU,
-		memoryMB:         o.MemoryGB * 1024,
-		executionRoleARN: cfg.ExecutionRoleARN,
-		taskRoleARN:      cfg.TaskRoleARN,
-		subnets:          subnets,
-		securityGroups:   []string{sg},
-		spot:             o.Spot,
-		quotaVCPU:        quotaVCPU,
-		arch:             img.arch,
-	}); err != nil {
-		return nil, err
-	}
-
-	// Poll until complete; workers whose ECS task stopped are marked failed
-	startTime := time.Now()
-	tasks := sessionTasks{
-		store:     s3c,
-		ecs:       ecsc,
-		bucket:    cfg.S3Bucket,
-		sessionID: sessionID,
-		taskCount: len(chunks),
-	}
-	if err := pollResults(ctx, tasks, os.Stdout); err != nil {
-		return nil, err
-	}
-
-	// Download and assemble results
-	payloads, err := downloadResults(ctx, tasks, chunkSizes(chunks))
-	if err != nil {
-		return nil, err
-	}
-
-	elapsed := time.Since(startTime)
-	fmt.Fprintln(os.Stdout, internalcost.CompletedLine(elapsed))
-
-	actualCost := internalcost.EstimateCost(o.CPU, o.MemoryGB, actualWorkers, elapsed.Hours())
-	fmt.Fprintln(os.Stdout, internalcost.ActualCostLine(actualCost))
-
-	// Update manifest
-	m.Status = protocol.StatusComplete
-	m.CostActual = actualCost
-	m.UpdatedAt = time.Now().UTC()
-	_ = internalsession.WriteManifest(ctx, s3c, cfg.S3Bucket, m)
-
-	// Cleanup task/status files (keep manifest)
-	go cleanupTaskFiles(context.Background(), s3c, cfg.S3Bucket, sessionID, len(chunks))
-	go func() {
-		_ = ecsc.DeregisterAllRevisions(context.Background(), internalaws.SessionTaskFamily(sessionID))
-	}()
-
 	return assembleResultsTolerant[U](payloads)
 }
 
@@ -489,51 +138,22 @@ func (p *Pool) Shutdown(_ context.Context) error { return nil }
 // PoolMap[T, U any] runs Map using the pool's pre-configured options.
 // Go does not support generic methods, so this is a package-level function.
 func PoolMap[T, U any](ctx context.Context, p *Pool, items []T, fn func(T) (U, error)) ([]U, error) {
-	opts := []Option{
-		WithWorkers(p.opts.Workers),
-		WithCPU(p.opts.CPU),
-		WithMemory(p.opts.MemoryGB),
-		WithBackend(p.opts.Backend),
-		WithSpot(p.opts.Spot),
-		WithRegion(p.opts.Region),
-	}
-	if p.opts.MaxCost > 0 {
-		opts = append(opts, WithMaxCost(p.opts.MaxCost))
-	}
-	if p.opts.CostAlert > 0 {
-		opts = append(opts, WithCostAlert(p.opts.CostAlert))
-	}
-	if p.opts.Timeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, p.opts.Timeout)
-		defer cancel()
-	}
-	return Map(ctx, items, fn, opts...)
+	return Map(ctx, items, fn, p.mapOptions()...)
 }
 
 // PoolMapTolerant[T, U any] runs MapTolerant using the pool's pre-configured options.
 // Per-item failures are reported via Result.Err rather than returning BurstPartialError.
 func PoolMapTolerant[T, U any](ctx context.Context, p *Pool, items []T, fn func(T) (U, error)) ([]Result[U], error) {
-	opts := []Option{
-		WithWorkers(p.opts.Workers),
-		WithCPU(p.opts.CPU),
-		WithMemory(p.opts.MemoryGB),
-		WithBackend(p.opts.Backend),
-		WithSpot(p.opts.Spot),
-		WithRegion(p.opts.Region),
-	}
-	if p.opts.MaxCost > 0 {
-		opts = append(opts, WithMaxCost(p.opts.MaxCost))
-	}
-	if p.opts.CostAlert > 0 {
-		opts = append(opts, WithCostAlert(p.opts.CostAlert))
-	}
-	if p.opts.Timeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, p.opts.Timeout)
-		defer cancel()
-	}
-	return MapTolerant[T, U](ctx, items, fn, opts...)
+	return MapTolerant[T, U](ctx, items, fn, p.mapOptions()...)
+}
+
+// mapOptions returns the options for a Map run by the pool: all of the
+// pool's options, as merged with the config at creation, including WithArch,
+// WithWorkerBinaryPath and an explicit WithSpot(false), WithMaxCost(0) or
+// WithCostAlert(0). Map applies the pool's WithTimeout.
+func (p *Pool) mapOptions() []Option {
+	o := p.opts
+	return []Option{func(dst *options) { *dst = o }}
 }
 
 // Session creates a DetachedSession with the given options. The session is not yet
