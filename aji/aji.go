@@ -40,8 +40,9 @@ type Result[U any] struct {
 //     0); nothing is provisioned
 //   - BurstTimeoutError if WithTimeout expires or the context is done
 //
-// Workers, CPU and memory must be greater than 0 once options and config are
-// merged; otherwise Map returns an error before calling AWS.
+// Workers, CPU and memory must be greater than 0, and the backend must be
+// "fargate", once options and config are merged; otherwise Map returns an
+// error before calling AWS.
 func Map[T, U any](ctx context.Context, items []T, fn func(T) (U, error), opts ...Option) ([]U, error) {
 	if err := validateSerializable(items); err != nil {
 		return nil, err
@@ -113,7 +114,8 @@ type Pool struct {
 	cfg  interface{} // *internalconfig.Config, populated at creation
 }
 
-// NewPool creates a Pool with the given options. Validates config at creation time.
+// NewPool creates a Pool with the given options. Validates config at creation
+// time, including the backend (see WithBackend).
 func NewPool(ctx context.Context, opts ...Option) (*Pool, error) {
 	o := &options{}
 	for _, opt := range opts {
@@ -123,7 +125,9 @@ func NewPool(ctx context.Context, opts ...Option) (*Pool, error) {
 	if err != nil {
 		return nil, err
 	}
-	_ = cfg
+	if err := validateBackend(o.Backend); err != nil {
+		return nil, err
+	}
 	return &Pool{opts: *o, cfg: cfg}, nil
 }
 
@@ -153,7 +157,8 @@ func (p *Pool) mapOptions() []Option {
 }
 
 // Session creates a DetachedSession with the given options. The session is not yet
-// submitted — call Submit[T,U](ctx, s, items, fn) to begin work.
+// submitted — call Submit[T,U](ctx, s, items, fn) to begin work. It returns an
+// error for an unsupported backend (see WithBackend).
 func Session(ctx context.Context, opts ...Option) (*DetachedSession, error) {
 	o := &options{}
 	for _, opt := range opts {
@@ -161,6 +166,9 @@ func Session(ctx context.Context, opts ...Option) (*DetachedSession, error) {
 	}
 	cfg, err := applyConfig(o)
 	if err != nil {
+		return nil, err
+	}
+	if err := validateBackend(o.Backend); err != nil {
 		return nil, err
 	}
 	return &DetachedSession{

@@ -167,6 +167,11 @@ func TestValidateResources(t *testing.T) {
 			[]string{"memory per worker (GB) must be greater than 0, got -4", "WithMemory", "default_memory_gb"}},
 		{"all three", options{Workers: -1},
 			[]string{"workers must be", "CPU per worker must be", "memory per worker (GB) must be"}},
+		{"fargate backend", options{Workers: 1, CPU: 1, MemoryGB: 1, Backend: "fargate"}, nil},
+		{"ec2 backend", options{Workers: 1, CPU: 1, MemoryGB: 1, Backend: "ec2"},
+			[]string{`backend "ec2" is not supported`, `"fargate" is the only backend`, "WithBackend", `"backend" in ~/.burst/config.json`}},
+		{"misspelled backend", options{Workers: 1, CPU: 1, MemoryGB: 1, Backend: "Fargate"},
+			[]string{`backend "Fargate" is not supported`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -233,6 +238,82 @@ func TestInvalidResources_noAWSCalls(t *testing.T) {
 		if c := calls(); len(c) != 0 {
 			t.Errorf("AWS calls before validation: %q", c)
 		}
+	})
+}
+
+// TestUnsupportedBackend_noAWSCalls: a backend other than "fargate", from
+// WithBackend or from "backend" in the config, is rejected before any AWS
+// call. RunTask only launches Fargate tasks, so "ec2" used to be accepted,
+// recorded in the manifest and ignored (#86).
+func TestUnsupportedBackend_noAWSCalls(t *testing.T) {
+	ctx := context.Background()
+	items := []int{1, 2, 3}
+	const want = `backend "ec2" is not supported`
+	check := func(t *testing.T, what string, err error, calls func() []string) {
+		t.Helper()
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("%s error = %v, want it to contain %q", what, err, want)
+		}
+		if c := calls(); len(c) != 0 {
+			t.Errorf("AWS calls before the backend was rejected: %q", c)
+		}
+	}
+	configEC2 := func(c *internalconfig.Config) { c.Backend = "ec2" }
+
+	t.Run("Map, WithBackend", func(t *testing.T) {
+		writeTestConfig(t, nil)
+		calls := quotaOnlyAWS(t, 100)
+		_, err := Map(ctx, items, inputTestDouble, WithBackend("ec2"))
+		check(t, "Map", err, calls)
+	})
+	t.Run("Map, config", func(t *testing.T) {
+		writeTestConfig(t, configEC2)
+		calls := quotaOnlyAWS(t, 100)
+		_, err := Map(ctx, items, inputTestDouble)
+		check(t, "Map", err, calls)
+	})
+	t.Run("MapTolerant, WithBackend", func(t *testing.T) {
+		writeTestConfig(t, nil)
+		calls := quotaOnlyAWS(t, 100)
+		_, err := MapTolerant(ctx, items, inputTestDouble, WithBackend("ec2"))
+		check(t, "MapTolerant", err, calls)
+	})
+	t.Run("MapTolerant, config", func(t *testing.T) {
+		writeTestConfig(t, configEC2)
+		calls := quotaOnlyAWS(t, 100)
+		_, err := MapTolerant(ctx, items, inputTestDouble)
+		check(t, "MapTolerant", err, calls)
+	})
+	t.Run("Session, WithBackend", func(t *testing.T) {
+		writeTestConfig(t, nil)
+		calls := quotaOnlyAWS(t, 100)
+		_, err := Session(ctx, WithBackend("ec2"))
+		check(t, "Session", err, calls)
+	})
+	t.Run("Session, config", func(t *testing.T) {
+		writeTestConfig(t, configEC2)
+		calls := quotaOnlyAWS(t, 100)
+		_, err := Session(ctx)
+		check(t, "Session", err, calls)
+	})
+	t.Run("Submit", func(t *testing.T) {
+		writeTestConfig(t, nil)
+		calls := quotaOnlyAWS(t, 100)
+		s := &DetachedSession{opts: options{Backend: "ec2"}}
+		_, err := Submit(ctx, s, items, inputTestDouble)
+		check(t, "Submit", err, calls)
+	})
+	t.Run("NewPool, WithBackend", func(t *testing.T) {
+		writeTestConfig(t, nil)
+		calls := quotaOnlyAWS(t, 100)
+		_, err := NewPool(ctx, WithBackend("ec2"))
+		check(t, "NewPool", err, calls)
+	})
+	t.Run("NewPool, config", func(t *testing.T) {
+		writeTestConfig(t, configEC2)
+		calls := quotaOnlyAWS(t, 100)
+		_, err := NewPool(ctx)
+		check(t, "NewPool", err, calls)
 	})
 }
 
