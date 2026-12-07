@@ -3,6 +3,7 @@
 <html lang="en" class="no-js">
   <head>
     
+  
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
@@ -25,6 +26,9 @@
       <link rel="icon" href="../../assets/images/favicon.png">
       <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
+  <meta name="go-import" content="burst-core.dev/burst-core git https://github.com/burst-core/burst-core">
+  <meta name="go-source" content="burst-core.dev/burst-core https://github.com/burst-core/burst-core https://github.com/burst-core/burst-core/tree/main{/dir} https://github.com/burst-core/burst-core/blob/main{/dir}/{file}#L{line}">
+
     
       
         <title>Changelog - burst-core</title>
@@ -59,9 +63,6 @@
 
     
     
-  <meta name="go-import" content="burst-core.dev/burst-core git https://github.com/burst-core/burst-core">
-  <meta name="go-source" content="burst-core.dev/burst-core https://github.com/burst-core/burst-core https://github.com/burst-core/burst-core/tree/main{/dir} https://github.com/burst-core/burst-core/blob/main{/dir}/{file}#L{line}">
-
   </head>
   
   
@@ -1883,7 +1884,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <ul>
 <li><code>docs/install</code>, the script behind <code>curl -fsSL https://burst-core.dev/install | sh</code> (<a href="https://github.com/burst-core/burst-core/issues/82">#82</a>). It installs the latest release, or <code>BURST_VERSION</code>, for macOS or Linux on amd64 or arm64 into <code>$HOME/.local/bin</code>, or <code>BURST_INSTALL_DIR</code>. It finds the latest release from the <code>releases/latest</code> redirect, without an API call, and refuses to install an archive whose SHA-256 doesn't match the release's <code>checksums.txt</code>. On other platforms it points to the releases page.</li>
 <li>The burst-core.dev site (<a href="https://github.com/burst-core/burst-core/issues/81">#81</a>), built with MkDocs Material from <code>mkdocs.yml</code>, <code>docs/</code>, <code>overrides/</code> and <code>hooks/</code>. It has a family landing page, installation, setup and teardown guides, a CLI reference, aji pages, and ARCHITECTURE.md and this changelog, included at build time rather than copied. Each library's own <code>mkdocs.yml</code> and <code>docs/</code> will be composed under <code>burst-core.dev/&lt;library&gt;/</code> with <code>mkdocs-monorepo-plugin</code>; until a library has them, its entry links to its repository. <code>.github/workflows/docs.yml</code> builds pull requests with <code>mkdocs build --strict</code> and deploys <code>main</code> to the <code>gh-pages</code> branch on every push, daily, on manual dispatch and on a <code>subproject-updated</code> repository dispatch.</li>
-<li>Every page, including the 404 page, carries the <code>go-import</code> and <code>go-source</code> meta tags for <code>burst-core.dev/burst-core</code>, so the vanity import path resolves once the module moves to it (#37).</li>
+<li>Every page, including the 404 page, carries the <code>go-import</code> and <code>go-source</code> meta tags for <code>burst-core.dev/burst-core</code>, so the vanity import path resolves once the module moves to it (#37). The tags come first in <code>&lt;head&gt;</code>, ahead of Material's inline scripts: <code>go get</code> reads the head with a lenient XML parser that gives up at the first <code>&lt;&lt;</code> in a script if it hasn't found a go-import tag yet. A build hook, <code>hooks/goimport.py</code>, fails <code>mkdocs build</code> if they end up after a script again.</li>
 <li><code>make docs</code> (<code>mkdocs build --strict</code>) and <code>make docs-serve</code></li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
