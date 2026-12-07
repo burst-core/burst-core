@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The repository moved to [github.com/burst-core/burst-core](https://github.com/burst-core/burst-core) ([#37](https://github.com/burst-core/burst-core/issues/37)). GitHub redirects the old URLs. The Go module path is still `github.com/scttfrdmn/burst-core` and keeps resolving through the redirect; it changes to `burst-core.dev/burst-core` in a later release. Releases are now published to the new repository (`.goreleaser.yaml` `release.github.owner`), and README, CITATION.cff and CHANGELOG links point at it.
 - README: a Docs badge, and the library table lists only install commands that work today. Only staRburst is on its registry; the README had `pip install adder-burst`, `npm install stet`, `install.packages("staRburst")`, `cargo add ferro` (an unrelated crate), and kopi and tacet registry coordinates that don't resolve.
 
+### Fixed
+- aji: functions registered with `RegisterSimple` can be mapped, and closures and method values no longer share a registry entry ([#85](https://github.com/burst-core/burst-core/issues/85)):
+  - `RegisterSimple` returns the registered function, wrapped as `func(T) (U, error)`; pass that to `Map`, `MapTolerant`, `Submit`, `PoolMap` or `PoolMapTolerant`. Each returned function is found by its value, so `RegisterSimple` functions with the same types no longer all map to the last one registered.
+  - `Register` panics if its function shares its code pointer with a different function registered under another name. Closures created from one function literal, and method values of one method, share one; `Map` used to send the last name registered, so the workers ran the wrong function. Top-level functions are unaffected, including one function registered under several names (`Map` uses the last).
+  - Registering a name again with another function unregisters the old one, which used to keep mapping to the name and run the new function. `Register` and `RegisterSimple` panic on a nil function.
+
 ## [0.4.2] - 2026-12-06
 
 ### Added
