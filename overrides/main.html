@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{#-
+  Go vanity import path: burst-core.dev/burst-core -> github.com/burst-core/burst-core.
+
+  The tags go on every page. Material's 404.html extends this template too, and
+  `go get` reads go-import tags from the body of a non-200 response
+  (cmd/go/internal/vcs metaImportsForPrefix), so every package path such as
+  burst-core.dev/burst-core/aji resolves without a page of its own.
+
+  They must come before any inline <script>. Go reads the head with a lenient
+  XML decoder and gives up at the first syntax error if it has not yet found a
+  go-import tag; Material's inline scripts contain `<<`, which is one. So they
+  go in site_meta, the first block in <head>, not in extrahead, which comes
+  after the scripts. hooks/goimport.py fails the build if they move.
+-#}
+{% block site_meta %}
+  {{ super() }}
+  <meta name="go-import" content="burst-core.dev/burst-core git https://github.com/burst-core/burst-core">
+  <meta name="go-source" content="burst-core.dev/burst-core https://github.com/burst-core/burst-core https://github.com/burst-core/burst-core/tree/main{/dir} https://github.com/burst-core/burst-core/blob/main{/dir}/{file}#L{line}">
+{% endblock %}
